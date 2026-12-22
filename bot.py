@@ -22,6 +22,6 @@ def handle_guess(message):
     attempts = users_games[chat_id]['attempts']
     bot.reply_to(message, f"Поздравляю! Ты угадал персонажа {users_games[chat_id]['target']} за {attempts} попыток(-и).")
     del users_games[chat_id]
-    else:
+  else:
     bot.reply_to(message, "Не угадал. Попробуй еще раз!")
 bot.polling(none_stop=True)
