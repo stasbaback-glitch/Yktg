@@ -92,7 +92,7 @@ async def handle_ws(request: web.Request):
                     "characters": CHARACTERS,
                 }, ensure_ascii=False))
                 await broadcast(room_id, {"type": "ready", "message": "Оба игрока подключились! Выберите своего секретного персонажа."})
-        elif action == "answer":
+            elif action == "answer":
             answer_value = data.get("value")
             if current_room:
                  await broadcast(current_room, {
