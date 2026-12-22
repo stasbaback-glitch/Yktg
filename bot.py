@@ -174,7 +174,8 @@ async def main():
     await site.start()
     print(f"Web App server running on http://0.0.0.0:{PORT}")
     
-    await dp.start_polling(bot)
+    asyncio.create_task(dp.start_polling(bot))
+    await asyncio.Future()
 
 if __name__ == "__main__":
     asyncio.run(main())
