@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Угадай кто</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; padding: 20px; }
+  .card { background: #fff; border-radius: 8px; padding: 15px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+  button { padding: 10px 14px; border: none; border-radius: 4px; background: #007bff; color: #fff; cursor: pointer; }
+  button.secondary { background: #6c757d; }
+  input { padding: 10px; border: 1px solid #ccc; border-radius: 4px; width: 100%; box-sizing: border-box; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+  .char { background: #f9fafb; border: 2px solid transparent; padding: 10px; text-align: center; border-radius: 6px; }
+  .char.eliminated { opacity: 0.35; text-decoration: line-through; }
+  .char.secret { border-color: #007bff; }
+  .emoji { font-size: 32px; display: block; margin-bottom: 5px; }
+  #log { max-height: 140px; overflow-y: auto; border-top: 1px solid #eee; padding-top: 10px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div id="lobby" class="card">
+  <h2>Угадай кто (2 игрока)</h2>
+  <input id="playerName" placeholder="Ваше имя" style="margin-bottom: 10px;" />
+  <button onclick="createRoom()">Создать комнату</button>
+  <hr style="margin: 15px 0;" />
+  <input id="roomCodeInput" placeholder="Код комнаты" style="margin-bottom: 10px;" />
+  <button class="secondary" onclick="joinRoom()">Присоединиться</button>
+  <p id="lobbyStatus"></p>
+</div>
+
+<div id="game" class="hidden">
+  <div class="card">
+    <strong>Комната:</strong> <span id="roomCodeDisplay"></span><br />
+    <div id="statusText">Ожидание игроков...</div>
+  </div>
+
+  <div class="card">
+    <div style="margin-bottom: 8px;">Выберите персонажей:</div>
+    <div id="grid" class="grid"></div>
+  </div>
+
+  <div class="card">
+    <div style="margin-bottom: 8px;">Чат</div>
+    <div id="log"></div>
+    <div style="display: flex; gap: 5px; margin-top: 10px;">
+      <input id="chatInput" placeholder="Сообщение..." />
+      <button onclick="sendChat()">Отправить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let tg = window.Telegram?.WebApp;
+  tg?.expand();
+
+  let wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  let ws = new WebSocket(`${wsProto}//${location.host}/ws`);
+
+  let playerIndex = -1;
+  let selectedSecret = false;
+  let guessMode = false;
+  let characters = [];
+
+  ws.onmessage = function(event) {
+    let msg = JSON.parse(event.data);
+    if (msg.type === 'joined') {
+      playerIndex = msg.playerIndex;
+      characters = msg.characters;
+      document.getElementById('lobbyStatus').innerText = `Комната ${msg.room}. Ждем второго игрока...`;
+      renderGrid();
+    } else if (msg.type === 'ready') {
+      document.getElementById('lobbyStatus').innerText = msg.message;
+      setTimeout(() => {
+        document.getElementById('lobby').classList.add('hidden');
+        document.getElementById('game').classList.remove('hidden');
+      }, 1000);
+    } else if (msg.type === 'secret_ok') {
+      selectedSecret = true;
+      document.getElementById('statusText').innerText = 'Вы выбрали секрет. Ждем соперника...';
+    } else if (msg.type === 'start') {
+      document.getElementById('statusText').innerText = msg.turn === playerIndex ? 'Ваш ход!' : 'Ход соперника.';
+    } else if (msg.type === 'chat') {
+      let log = document.getElementById('log');
+      log.innerHTML += `<div><strong>${msg.sender}:</strong> ${msg.text}</div>`;
+      log.scrollTop = log.scrollHeight;
+    } else if (msg.type === 'turn') {
+      document.getElementById('statusText').innerText = msg.turn === playerIndex ? 'Ваш ход!' : 'Ход соперника.';
+    } else if (msg.type === 'game_over') {
+      let text = msg.winner ? `Победил: ${msg.winner}!` : 'Игра окончена.';
+      if (msg.correct) {
+        text += ` Угаданный персонаж #${msg.guessedId} совпал.`;
+      } else {
+        text += ` Не угадан. Секрет соперника был #${msg.opponentSecret}.`;
+      }
+      document.getElementById('statusText').innerText = text;
+      alert(text);
+    }
+  };
+
+  function createRoom() {
+    let name = document.getElementById('playerName').value || 'Игрок 1';
+    ws.send(JSON.stringify({ action: 'create', name: name }));
+  }
+
+  function joinRoom() {
+    let name = document.getElementById('playerName').value || 'Игрок 2';
+    let room = document.getElementById('roomCodeInput').value;
+    ws.send(JSON.stringify({ action: 'join', name: name, room: room }));
+  }
+
+  function selectSecret(id) {
+    ws.send(JSON.stringify({ action: 'select_secret', characterId: id }));
+  }
+
+  function guess(id) {
+    ws.send(JSON.stringify({ action: 'guess', characterId: id }));
+  }
+
+  function renderGrid() {
+    let grid = document.getElementById('grid');
+    grid.innerHTML = '';
+    characters.forEach(c => {
+      let div = document.createElement('div');
+      div.className = 'char';
+      div.innerHTML = `<span class="emoji">${c.emoji}</span><span>${c.name}</span>`;
+      div.onclick = () => {
+        if (!selectedSecret) {
+          selectSecret(c.id);
+          div.classList.add('secret');
+        } else {
+          guess(c.id);
+        }
+      };
+      grid.appendChild(div);
+    });
+  }
+
+  function sendChat() {
+    let input = document.getElementById('chatInput');
+    ws.send(JSON.stringify({ action: 'chat', text: input.value }));
+    input.value = '';
+  }
+</script>
+
+</body>
+</html>
