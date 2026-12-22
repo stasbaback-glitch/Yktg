@@ -18,10 +18,10 @@ return
 users_games[chat_id]['attempts'] += 1
 guess = message.text.strip().lower()
 target = users_games[chat_id]['target'].lower()
-​if guess == target:
+if guess == target:
 attempts = users_games[chat_id]['attempts']
 bot.reply_to(message, f"Поздравляю! Ты угадал персонажа {users_games[chat_id]['target']} за {attempts} попыток(-и).")
 del users_games[chat_id]
 else:
 bot.reply_to(message, "Не угадал. Попробуй еще раз!")
-​bot.polling(none_stop=True)
+bot.polling(none_stop=True)
