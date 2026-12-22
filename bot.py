@@ -76,7 +76,7 @@ async def handle_ws(request: web.Request):
                                 "room_id": room_id,
                                 "value": answer_value,
                             })
-                        except Exception as e:
+                            except Exception as e:
                             print(f"Error: {e}")
 
                                                                 
