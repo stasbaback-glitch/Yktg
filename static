@@ -1,0 +1,139 @@
+index.html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Угадай кто</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 12px; background: #f4f6f8; color: #111; }
+    .card { background: #fff; border-radius: 12px; padding: 12px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    button { padding: 10px 14px; border: none; border-radius: 8px; background: #2481cc; color: #fff; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #e5e7eb; color: #111; }
+    input { padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .char { background: #f9fafb; border: 2px solid #e5e7eb; border-radius: 10px; padding: 10px 6px; text-align: center; cursor: pointer; user-select: none; }
+    .char.eliminated { opacity: 0.35; text-decoration: line-through; background: #e5e7eb; }
+    .char.secret { border-color: #16a34a; background: #dcfce7; }
+    .emoji { font-size: 32px; display: block; }
+    #log { max-height: 140px; overflow-y: auto; font-size: 14px; margin-bottom: 8px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="lobby" class="card">
+    <h2>Угадай кто (2 игрока)</h2>
+    <input id="playerName" placeholder="Ваше имя" />
+    <button onclick="createRoom()">Создать комнату</button>
+    <hr />
+    <input id="roomCodeInput" placeholder="Код комнаты (например, A1B2C)" />
+    <button class="secondary" onclick="joinRoom()">Войти в комнату</button>
+    <p id="lobbyStatus"></p>
+  </div>
+  <div id="game" class="hidden">
+    <div class="card">
+      <div><strong>Комната:</strong> <span id="roomLabel"></span></div>
+      <div id="statusText">Ожидание второго игрока...</div>
+    </div>
+    <div class="card">
+      <div style="margin-bottom:8px;">
+        <button id="guessModeBtn" class="secondary" onclick="toggleGuessMode()">Режим угадывания: ВЫКЛ</button>
+        <button onclick="endTurn()">Передать ход</button>
+      </div>
+      <div id="grid" class="grid"></div>
+    </div>
+    <div class="card">
+      <div id="log"></div>
+      <input id="chatInput" placeholder="Задайте вопрос (да/нет)..." />
+      <button onclick="sendChat()">Отправить</button>
+    </div>
+  </div>
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) tg.expand();
+    const wsProto = location.protocol === "https:" ? "wss" : "ws";
+    const ws = new WebSocket(`${wsProto}://${location.host}/ws`);
+    let playerIndex = -1;
+    let secretSelected = false;
+    let guessMode = false;
+    let characters = [];
+    const eliminated = new Set();
+    const defaultName = tg?.initDataUnsafe?.user?.first_name || "Игрок";
+    document.getElementById("playerName").value = defaultName;
+    function send(obj) { ws.send(JSON.stringify(obj)); }
+    function createRoom() { send({ action: "create", name: document.getElementById("playerName").value || "Игрок 1" }); }
+    function joinRoom() { send({ action: "join", room: document.getElementById("roomCodeInput").value, name: document.getElementById("playerName").value || "Игрок 2" }); }
+    function toggleGuessMode() { guessMode = !guessMode; document.getElementById("guessModeBtn").textContent = "Режим угадывания: " + (guessMode ? "ВКЛ" : "ВЫКЛ"); }
+    function endTurn() { send({ action: "end_turn" }); }
+    function sendChat() {
+      const input = document.getElementById("chatInput");
+      if (!input.value.trim()) return;
+      send({ action: "chat", text: input.value.trim() });
+      input.value = "";
+    }
+    function addLog(text) {
+      const log = document.getElementById("log");
+      const p = document.createElement("div");
+      p.textContent = text;
+      log.appendChild(p);
+      log.scrollTop = log.scrollHeight;
+    }
+    function renderGrid() {
+      const grid = document.getElementById("grid");
+      grid.innerHTML = "";
+      characters.forEach((c) => {
+        const div = document.createElement("div");
+        div.className = "char";
+        if (eliminated.has(c.id)) div.classList.add("eliminated");
+        if (window.mySecret === c.id) div.classList.add("secret");
+        div.innerHTML = `<span class="emoji">${c.emoji}</span><span>${c.name}</span>`;
+        div.onclick = () => {
+          if (!secretSelected) {
+            send({ action: "select_secret", characterId: c.id });
+          } else if (guessMode) {
+            if (confirm(\`Точно угадать: \${c.name}?\`)) {
+              send({ action: "guess", characterId: c.id });
+            }
+          } else {
+            if (eliminated.has(c.id)) eliminated.delete(c.id);
+            else eliminated.add(c.id);
+            renderGrid();
+          }
+        };
+        grid.appendChild(div);
+      });
+    }
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.type === "error") {
+        document.getElementById("lobbyStatus").textContent = msg.message;
+      } else if (msg.type === "joined") {
+        playerIndex = msg.playerIndex;
+        characters = msg.characters;
+        document.getElementById("lobby").classList.add("hidden");
+        document.getElementById("game").classList.remove("hidden");
+        document.getElementById("roomLabel").textContent = msg.room;
+        renderGrid();
+      } else if (msg.type === "ready") {
+        document.getElementById("statusText").textContent = msg.message;
+      } else if (msg.type === "secret_ok") {
+        secretSelected = true;
+        window.mySecret = msg.characterId;
+        document.getElementById("statusText").textContent = "Персонаж выбран! Ожидание соперника...";
+        renderGrid();
+      } else if (msg.type === "start" || msg.type === "turn") {
+        const myTurn = msg.turn === playerIndex;
+        document.getElementById("statusText").textContent = myTurn ? "Ваш ход!" : "Ход соперника...";
+      } else if (msg.type === "chat") {
+        addLog(\`\${msg.sender}: \${msg.text}\`);
+      } else if (msg.type === "game_over") {
+        document.getElementById("statusText").textContent = \`Игра окончена! Победил: \${msg.winner}\`;
+        addLog(\`Финал: победил \${msg.winner} (\${msg.correct ? "угадал верно" : "ошибся"})\`);
+      } else if (msg.type === "opponent_left") {
+        document.getElementById("statusText").textContent = "Соперник отключился.";
+      }
+    };
+  </script>
+</body>
+</html>
