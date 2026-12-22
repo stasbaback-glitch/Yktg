@@ -94,7 +94,7 @@ async def handle_ws(request: web.Request):
       if not room["players"]:
           del rooms[room_id]
           
-   return ws
+  return ws
             
 async def index(request: web.Request):
     return web.FileResponse("static/index.html")
