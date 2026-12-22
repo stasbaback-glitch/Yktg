@@ -64,7 +64,7 @@ async def handle_ws(request: web.Request):
                         await ws.send_json({"type": "joined_room", "room_id": room_id})
                     else:
                         await ws.send_json({"type": "error", "message": "Room not found"})
-                elif action == "answer":
+                    elif action == "answer":
             room_id = data.get("room_id")
             answer_value = data.get("value")
             if room_id in rooms:
