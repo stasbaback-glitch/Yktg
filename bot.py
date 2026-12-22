@@ -1,3 +1,6 @@
+from threading import Thread
+import socketserver
+from http.server import SimpleHTTPRequestHandler
 import telebot
 import random
 
@@ -39,4 +42,11 @@ def handle_guess(message):
 if __name__ == '__main__':
     print("Бот запущен...")
     bot.infinity_polling()
+def run_dummy_server():
+    port = int(os.environ.get("PORT", 8080))
+    with socketserver.TCPServer(("", port), SimpleHTTPRequestHandler) as httpd:
 
+        httpd.serve_forever()
+
+
+Thread(target=run_dummy_server, daemon=True).start()
