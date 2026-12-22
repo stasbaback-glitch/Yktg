@@ -9,7 +9,7 @@ characters = ["Спанч Боб", "Патрик", "Сквидвард", "Мис
 target_char = random.choice(characters)
 users_games[message.chat.id] = {'target': target_char, 'attempts': 0}
 bot.reply_to(message, "Привет! Добро пожаловать в игру «Угадай кто»! Кто-то из них загадан.")
-​@bot.message_handler(func=lambda message: True)
+@bot.message_handler(func=lambda message: True)
 def handle_guess(message):
 chat_id = message.chat.id
 if chat_id not in users_games:
