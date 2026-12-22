@@ -6,6 +6,7 @@ import string
 import uuid
 from aiohttp import web, WSMsgType
 from aiogram import Bot, Dispatcher
+from aiogram.filters import CommandStart
 
 rooms = {}
 
