@@ -1,27 +1,167 @@
-import telebot
+import json
+import os
 import random
-TOKEN = '9021371804:AAE1S5c6vh7D4iBLkGTe5M61kb6gdDaXWzo'
-bot = telebot.TeleBot(TOKEN)
-users_games = {}
-@bot.message_handler(commands=['start', 'help'])
-def send_welcome(message):
-  characters = ["Спанч Боб", "Патрик", "Сквидвард", "Мистер Крабс", "Планктон", "Сэнди"]
-  target_char = random.choice(characters)
-  users_games[message.chat.id] = {'target': target_char, 'attempts': 0}
-  bot.reply_to(message, "Привет! Добро пожаловать в игру «Угадай кто»! Кто-то из них загадан.")
-@bot.message_handler(func=lambda message: True)
-def handle_guess(message):
-  chat_id = message.chat.id
-  if chat_id not in users_games:
-    bot.reply_to(message, "Напиши /start, чтобы начать игру.")
-    return
-    users_games[chat_id]['attempts'] += 1
-    guess = message.text.strip().lower()
-    target = users_games[chat_id]['target'].lower()
-  if guess == target:
-    attempts = users_games[chat_id]['attempts']
-    bot.reply_to(message, f"Поздравляю! Ты угадал персонажа {users_games[chat_id]['target']} за {attempts} попыток(-и).")
-    del users_games[chat_id]
-  else:
-    bot.reply_to(message, "Не угадал. Попробуй еще раз!")
-bot.polling(none_stop=True)
+import string
+from aiohttp import web
+from aiogram import Bot, Dispatcher, types
+from aiogram.filters import CommandStart
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
+
+BOT_TOKEN = os.getenv("BOT_TOKEN", "YOUR_BOT_TOKEN")
+WEBAPP_URL = os.getenv("WEBAPP_URL", "https://your-domain.example") # нужен HTTPS
+PORT = int(os.getenv("PORT", "8080"))
+
+CHARACTERS = [
+    {"id": 1, "name": "Алексей", "emoji": "👨🦱"},
+    {"id": 2, "name": "Мария", "emoji": "👩🦰"},
+    {"id": 3, "name": "Дмитрий", "emoji": "🧔"},
+    {"id": 4, "name": "Елена", "emoji": "👱♀️"},
+    {"id": 5, "name": "Сергей", "emoji": "👨🦳"},
+    {"id": 6, "name": "Анна", "emoji": "👩🦱"},
+    {"id": 7, "name": "Игорь", "emoji": "🧑🎓"},
+    {"id": 8, "name": "Ольга", "emoji": "👩💼"},
+    {"id": 9, "name": "Виктор", "emoji": "👨🍳"},
+    {"id": 10, "name": "Наталья", "emoji": "👩🎨"},
+    {"id": 11, "name": "Андрей", "emoji": "🧑🚀"},
+    {"id": 12, "name": "Татьяна", "emoji": "👩⚕️"},
+]
+
+rooms: dict[str, dict] = {}
+
+def gen_room_code() -> str:
+    return "".join(random.choices(string.ascii_uppercase + string.digits, k=5))
+
+async def broadcast(room_id: str, payload: dict):
+    room = rooms.get(room_id)
+    if not room:
+        return
+    data = json.dumps(payload, ensure_ascii=False)
+    for ws in list(room["players"].keys()):
+        if not ws.closed:
+            await ws.send_str(data)
+
+async def handle_ws(request: web.Request):
+    ws = web.WebSocketResponse()
+    await ws.prepare(request)
+    current_room = None
+    
+    async for msg in ws:
+        if msg.type != web.WSMsgType.TEXT:
+            continue
+        data = json.loads(msg.data)
+        action = data.get("action")
+        
+        if action == "create":
+            room_id = gen_room_code()
+            rooms[room_id] = {
+                "players": {ws: {"name": data.get("name", "Игрок 1"), "secret": None}},
+                "order": [ws],
+                "turn": 0,
+                "started": False,
+            }
+            current_room = room_id
+            await ws.send_str(json.dumps({
+                "type": "joined",
+                "room": room_id,
+                "playerIndex": 0,
+                "characters": CHARACTERS,
+            }, ensure_ascii=False))
+
+        elif action == "join":
+            room_id = data.get("room", "").strip().upper()
+            room = rooms.get(room_id)
+            if not room or len(room["players"]) >= 2:
+                await ws.send_str(json.dumps({"type": "error", "message": "Комната не найдена или заполнена"}, ensure_ascii=False))
+                continue
+            room["players"][ws] = {"name": data.get("name", "Игрок 2"), "secret": None}
+            room["order"].append(ws)
+            current_room = room_id
+            await ws.send_str(json.dumps({
+                "type": "joined",
+                "room": room_id,
+                "playerIndex": 1,
+                "characters": CHARACTERS,
+            }, ensure_ascii=False))
+            await broadcast(room_id, {"type": "ready", "message": "Оба игрока подключились! Выберите своего секретного персонажа."})
+
+        elif action == "select_secret" and current_room:
+            room = rooms[current_room]
+            room["players"][ws]["secret"] = int(data["characterId"])
+            await ws.send_str(json.dumps({"type": "secret_ok", "characterId": int(data["characterId"])}))
+            if len(room["players"]) == 2 and all(p["secret"] is not None for p in room["players"].values()):
+                room["started"] = True
+                await broadcast(current_room, {"type": "start", "turn": room["turn"]})
+
+        elif action == "chat" and current_room:
+            room = rooms[current_room]
+            sender = room["players"][ws]["name"]
+            await broadcast(current_room, {"type": "chat", "sender": sender, "text": data.get("text", "")})
+
+        elif action == "end_turn" and current_room:
+            room = rooms[current_room]
+            room["turn"] = 1 - room["turn"]
+            await broadcast(current_room, {"type": "turn", "turn": room["turn"]})
+
+        elif action == "guess" and current_room:
+            room = rooms[current_room]
+            guess_id = int(data["characterId"])
+            opponent_ws = next((p_ws for p_ws in room["players"] if p_ws is not ws), None)
+            if not opponent_ws:
+                continue
+            opponent_secret = room["players"][opponent_ws]["secret"]
+            winner_name = room["players"][ws]["name"] if guess_id == opponent_secret else room["players"][opponent_ws]["name"]
+            correct = guess_id == opponent_secret
+            await broadcast(current_room, {
+                "type": "game_over",
+                "winner": winner_name,
+                "correct": correct,
+                "guessedId": guess_id,
+                "opponentSecret": opponent_secret,
+            })
+
+    if current_room and current_room in rooms:
+        room = rooms[current_room]
+        room["players"].pop(ws, None)
+        if ws in room["order"]:
+            room["order"].remove(ws)
+        if not room["players"]:
+            rooms.pop(current_room, None)
+        else:
+            await broadcast(current_room, {"type": "opponent_left"})
+            
+    return ws
+
+async def index(request: web.Request):
+    return web.FileResponse("static/index.html")
+
+bot = Bot(token=BOT_TOKEN)
+dp = Dispatcher()
+
+@dp.message(CommandStart())
+async def cmd_start(message: types.Message):
+    kb = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(
+            text="🎮 Играть в «Угадай кто»",
+            web_app=WebAppInfo(url=WEBAPP_URL),
+        )
+    ]])
+    await message.answer(
+        "Добро пожаловать в «Угадай кто» для двух игроков!\n"
+        "Нажмите кнопку ниже, чтобы открыть игру, создать комнату и отправить код другу.",
+        reply_markup=kb,
+    )
+
+async def main():
+    app = web.Application()
+    app.router.add_get("/", index)
+    app.router.add_get("/ws", handle_ws)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", PORT)
+    await site.start()
+    print(f"Web App server running on http://0.0.0.0:{PORT}")
+    
+    await dp.start_polling(bot)
+
+if __name__ == "__main__":
+    asyncio.run(main())
