@@ -72,14 +72,12 @@ async def handle_ws(request: web.Request):
                             if player_ws != ws:
                                 try:
                                     await player_ws.send_json({
-                                    "type": "answer",
-                                    "room_id": room_id,
-                                    "value": answer_value,
-                                }) 
-                                    except Exception as e:
-                print(f"Error:{"value": answer_value,
-            
-            except Exception as e:
+                                        "type": "answer",
+                                        "room_id": room_id,
+                                        "value": answer_value,
+                                    })
+                                except Exception as e:
+                                    print(f"Error: {e}")
                 print(f"Error: {e}")
                 
     for room_id, room in list(rooms.items()):
