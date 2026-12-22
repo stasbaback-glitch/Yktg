@@ -70,7 +70,7 @@ async def handle_ws(request: web.Request):
                     if room_id in rooms:
                         for player_ws in rooms[room_id]["players"].keys():
                             if player_ws != ws:
-                                try
+                                try:
                                     await player_ws.send_json({
                                     "type": "answer",
                                     "room_id": room_id,
