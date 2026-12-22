@@ -65,19 +65,20 @@ async def handle_ws(request: web.Request):
                     else:
                         await ws.send_json({"type": "error", "message": "Room not found"})
                 elif action == "answer":
-                    room_id = data.get("room_id")
-                    answer_value = data.get("value")
-                    if room_id in rooms:
-                        for player_ws in rooms[room_id]["players"].keys():
-                            if player_ws != ws:
-                                try:
-                                    await player_ws.send_json({
-                                        "type": "answer",
-                                        "room_id": room_id,
-                                        "value": answer_value,
-                                    })
-                                except Exception as e:
-                                        print(f"Error: {e}")
+            room_id = data.get("room_id")
+            answer_value = data.get("value")
+            if room_id in rooms:
+                for player_ws in rooms[room_id]["players"].keys():
+                    if player_ws != ws:
+                        try:
+                            await player_ws.send_json({
+                                "type": "answer",
+                                "room_id": room_id,
+                                "value": answer_value,
+                            })
+                        except Exception as e:
+                            print(f"Error: {e}")
+
                                                                 
     for room_id, room in list(rooms.items()):
         if ws in room["players"]:
