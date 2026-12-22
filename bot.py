@@ -15,7 +15,7 @@ chat_id = message.chat.id
 if chat_id not in users_games:
 bot.reply_to(message, "Напиши /start, чтобы начать игру.")
 return
-​users_games[chat_id]['attempts'] += 1
+users_games[chat_id]['attempts'] += 1
 guess = message.text.strip().lower()
 target = users_games[chat_id]['target'].lower()
 ​if guess == target:
