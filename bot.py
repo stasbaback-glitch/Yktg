@@ -49,7 +49,6 @@ async def broadcast(room_id: str, payload: dict):
             await ws.send_str(data)
 
 async def handle_ws(request: web.Request):
-async def handle_ws(request):
   ws = web.WebSocketResponse()
   await ws.prepare(request)
 
