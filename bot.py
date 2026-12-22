@@ -1,6 +1,6 @@
 import telebot
 import random
-TOKEN = '9021371804:AAE1S5c6vh7D4iBLKGTe5M61kbGdDaXWzo'
+TOKEN = '9021371804:AAE1S5c6vh7D4iBLkGTe5M61kb6gdDaXWzo'
 bot = telebot.TeleBot(TOKEN)
 users_games = {}
 @bot.message_handler(commands=['start', 'help'])
