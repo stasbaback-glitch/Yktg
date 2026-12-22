@@ -106,10 +106,15 @@
     ws.send(JSON.stringify({ action: 'create', name: name }));
   }
 
-  function joinRoom() {
+    function joinRoom() {
     let name = document.getElementById('playerName').value || 'Игрок 2';
     let room = document.getElementById('roomCodeInput').value;
-    ws.send(JSON.stringify({ action: 'join', name: name, room: room }));
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ action: 'join', name: name, room: room }));
+    } else {
+      console.error('WebSocket не подключен, текущий статус:', ws ? ws.readyState : 'null');
+      alert('Ошибка подключения к серверу. Попробуйте обновить страницу.');
+    }
   }
 
   function selectSecret(id) {
