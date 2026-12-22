@@ -77,7 +77,7 @@ async def handle_ws(request: web.Request):
                                         "value": answer_value,
                                     })
                                 except Exception as e:
-                                    print(f"Error: {e}")
+                                        print(f"Error: {e}")
                                                                 
     for room_id, room in list(rooms.items()):
         if ws in room["players"]:
