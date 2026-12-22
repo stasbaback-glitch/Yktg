@@ -11,7 +11,7 @@ def send_welcome(message):
 bot.reply_to(message, "Привет! Добро пожаловать в игру «Угадай кто»! Кто-то из них загадан.")
 @bot.message_handler(func=lambda message: True)
 def handle_guess(message):
-chat_id = message.chat.id
+  chat_id = message.chat.id
   if chat_id not in users_games:
   bot.reply_to(message, "Напиши /start, чтобы начать игру.")
   return
