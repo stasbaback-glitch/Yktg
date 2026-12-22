@@ -57,7 +57,7 @@ async def handle_ws(request: web.Request):
         
             if msg.type != web.WSMsgType.TEXT:
                 continue
-            dat = json.loads(msg.data)
+            data = json.loads(msg.data)
             action = data.get("action")
         
             if action == "create":
