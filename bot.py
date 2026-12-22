@@ -1,130 +1,42 @@
-importasyncio
-import json
-import os
+import telebot
 import random
-import string
-import uuid
-from aiohttp import web, WSMsgType
-from aiogram import Bot, Dispatcher
-from aiogram.filters import CommandStart
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
-rooms = {}
+# Инициализация бота с использованием вашего токена
+TOKEN = 'YOUR_BOT_TOKEN'
+bot = telebot.TeleBot(TOKEN)
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "9021371804:AAHZcom3GzcKTi7w4ZQYN6LxHZQyQNibbFA")
-WEBAPP_URL = os.getenv("WEBAPP_URL", "https://yktg.onrender.com")
-PORT = int(os.getenv("PORT", "8080"))
+# Словарь для хранения загаданных персонажей для каждого пользователя
+users_games = {}
 
-CHARACTERS = [
-    {"id": 1, "name": "Алексей", "emoji": "👨"},
-    {"id": 2, "name": "Мария", "emoji": "👩"},
-    {"id": 3, "name": "Дмитрий", "emoji": "🧔"},
-    {"id": 4, "name": "Елена", "emoji": "👱"},
-    {"id": 5, "name": "Сергей", "emoji": "👨‍🦱"},
-    {"id": 6, "name": "Анна", "emoji": "👩‍🦰"},
-    {"id": 7, "name": "Игорь", "emoji": "👴"},
-    {"id": 8, "name": "Ольга", "emoji": "👵"},
-    {"id": 9, "name": "Виктор", "emoji": "🤵"},
-    {"id": 10, "name": "Наталья", "emoji": "👩‍⚕️"},
-    {"id": 11, "name": "Андрей", "emoji": "👨‍🍳"},
-    {"id": 12, "name": "Татьяна", "emoji": "👩‍🏫"},
-]
+@bot.message_handler(commands=['start', 'help'])
+def send_welcome(message):
+    room_id = message.chat.id  # Корректная обработка room_id (chat_id)
+    bot.reply_to(message, "Привет! Добро пожаловать в игру «Угадай кто». Я загадал известного персонажа. Попробуй угадать!")
+    characters = ["Гарри Поттер", "Шерлок Холмс", "Человек-паук", "Бэтмен", "Дарт Вейдер"]
+    users_games[room_id] = {
+        'target': random.choice(characters),
+        'attempts': 0
+    }
+    bot.send_message(room_id, "Я загадал персонажа. Напиши свое предположение!")
 
-def gen_room_code():
-    return "".join(random.choices(string.ascii_uppercase + string.digits, k=6))
-
-async def broadcast(room_id: str, payload: dict):
-    if room_id not in rooms:
+@bot.message_handler(func=lambda message: True)
+def handle_guess(message):
+    room_id = message.chat.id
+    if room_id not in users_games:
+        bot.reply_to(message, "Начни новую игру с помощью команды /start")
         return
-    return_val = json.dumps(payload, ensure_ascii=False)
-    for ws in list(rooms[room_id]["players"].keys()):
-        if not ws.closed:
-            await ws.send_str(return_val)
-
-async def handle_ws(request: web.Request):
-    ws = web.WebSocketResponse()
-    await ws.prepare(request)
     
-    async for msg in ws:
-        if msg.type == WSMsgType.TEXT:
-            try:
-                data = json.loads(msg.data)
-                action = data.get("action")
-                
-                if action == "create_room":
-                    room_id = gen_room_code()
-                    rooms[room_id] = {"players": {}, "status": "waiting"}
-                    rooms[room_id]["players"][ws] = {"name": "", "role": ""}
-                    await ws.send_json({"type": "room_created", "room_id": room_id})
-                elif action == "join_room":
-                    room_id = data.get("room_id")
-                    if room_id in rooms:
-                        rooms[room_id]["players"][ws] = {"name": "", "role": ""}
-                        rooms[room_id]["status"] = "ready"
-                        await ws.send_json({"type": "joined_room", "room_id": room_id})
-                    else:
-                        await ws.send_json({"type": "error", "message": "Room not found"})
-                    elif action == "answer":
-                    room_id = data.get("room_id")
-            answer_value = data.get("value")
-            if room_id in rooms:
-                for player_ws in rooms[room_id]["players"].keys():
-                    if player_ws != ws:
-                        try:
-                            await player_ws.send_json({
-                                "type": "answer",
-                                "room_id": room_id,
-                                "value": answer_value,
-                            })
-                            except Exception as e:
-                            print(f"Error: {e}")
-
-                                                                
-    for room_id, room in list(rooms.items()):
-        if ws in room["players"]:
-            room["players"].pop(ws)
-            if not room["players"]:
-                del rooms[room_id]
-    return ws
-
-async def index(request: web.Request):
-    return web.FileResponse("static/index.html")
-
-async def health(request: web.Request):
-    return web.Response(text="OK")
-
-bot = Bot(token=BOT_TOKEN)
-dp = Dispatcher()
-
-@dp.message(CommandStart())
-async def cmd_start(message: types.Message):
-    kb = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(
-            text="Играть в «Угадай кто»",
-            web_app=WebAppInfo(url=WEBAPP_URL),
-        )
-    ]])
-    await message.answer(
-        "Добро пожаловать в «Угадай кто» для двух игроков!\n"
-        "Нажмите кнопку ниже, чтобы открыть игру, создать комнату и отправить код другу.",
-        reply_markup=kb,
-    )
-
-async def main():
-    app = web.Application()
-    app.router.add_static('/static', 'static')
-    app.router.get("/", index)
-    app.router.get("/ws", handle_ws)
-    app.router.get("/health", health)
+    game = users_games[room_id]
+    game['attempts'] += 1
+    guess = message.text.strip()
     
-    asyncio.create_task(dp.start_polling(bot))
-    
-    runner = web.AppRunner(app)
-    await runner.setup()
-    site = web.TCPSite(runner, '0.0.0.0', PORT)
-    await site.start()
-    
-    await asyncio.Future()
+    if guess.lower() == game['target'].lower():
+        bot.reply_to(message, f"Поздравляю! Ты угадал персонажа «{game['target']}» за {game['attempts']} попыток! 🎉\nНачни новую игру с помощью /start")
+        del users_games[room_id]
+    else:
+        bot.reply_to(message, f"Нет, это не {guess}. Попробуй еще раз! (Попытка №{game['attempts']})")
 
-if __name__ == "__main__":
-    asyncio.run(main())
+if __name__ == '__main__':
+    print("Бот запущен...")
+    bot.infinity_polling()
+
