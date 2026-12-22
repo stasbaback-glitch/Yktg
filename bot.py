@@ -27,7 +27,7 @@ CHARACTERS = [
     {"id": 9, "name": "Виктор", "emoji": "🤵"},
     {"id": 10, "name": "Наталья", "emoji": "👩‍⚕️"},
     {"id": 11, "name": "Андрей", "emoji": "👨‍🍳"},
-    {"id": 12, "name": "name": "Татьяна", "emoji": "👩‍🏫"},
+    {"id": 12, "name": "Татьяна", "emoji": "👩‍🏫"},
 ]
 
 def gen_room_code():
