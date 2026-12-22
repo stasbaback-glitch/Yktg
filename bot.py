@@ -8,7 +8,7 @@ from aiogram import Bot, Dispatcher, types
 from aiogram.filters import CommandStart
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "9021371804:AAHzcOm3GzkCTi7w4ZQYN6LxHZYQjNibbFA)
+BOT_TOKEN = os.getenv("BOT_TOKEN", "9021371804:AAHzcOm3GzkCTi7w4ZQYN6LxHZYQjNibbFA")
 
 WEBAPP_URL = os.getenv("WEBAPP_URL", "https://yktg.onrender.com") # нужен HTTPS
 PORT = int(os.getenv("PORT", "8080"))
