@@ -127,12 +127,7 @@ async def main():
     app.router.add_get("/", index)
     app.router.add_get("/ws", handle_ws)
     app.router.add_get("/health", health)
-    runner = web.AppRunner(app)
-    await runner.setup()
-    site = web.TCPSite(runner, "0.0.0.0", PORT)
-    await site.start()
-    print(f"Web App server running on http://0.0.0.0:{PORT}")
-    
+    web.run_app(app, host='0.0.0.0', port=int(os.environ.get('PORT', 8080))
     asyncio.create_task(dp.start_polling(bot))
     await asyncio.Future()
 
