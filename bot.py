@@ -1,4 +1,4 @@
-import asyncio
+importasyncio
 import json
 import os
 import random
@@ -7,97 +7,87 @@ import uuid
 from aiohttp import web, WSMsgType
 from aiogram import Bot, Dispatcher
 from aiogram.filters import CommandStart
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 rooms = {}
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "9021371804:AAHzcOm3GzkCTi7w4ZQYN6LxHZYQjNibbFA")
-
-WEBAPP_URL = os.getenv("WEBAPP_URL", "https://yktg.onrender.com") # нужен HTTPS
+BOT_TOKEN = os.getenv("BOT_TOKEN", "9021371804:AAHZcom3GzcKTi7w4ZQYN6LxHZQyQNibbFA")
+WEBAPP_URL = os.getenv("WEBAPP_URL", "https://yktg.onrender.com")
 PORT = int(os.getenv("PORT", "8080"))
 
 CHARACTERS = [
-    {"id": 1, "name": "Алексей", "emoji": "👨🦱"},
-    {"id": 2, "name": "Мария", "emoji": "👩🦰"},
+    {"id": 1, "name": "Алексей", "emoji": "👨"},
+    {"id": 2, "name": "Мария", "emoji": "👩"},
     {"id": 3, "name": "Дмитрий", "emoji": "🧔"},
-    {"id": 4, "name": "Елена", "emoji": "👱‍♀️"},
-    {
-        "id": 5, "name": "Сергей", "emoji": "👨🦳"},
-    {"id": 6, "name": "Анна", "emoji": "👩🦱"},
-    {
-        "id": 7, "name": "Игорь", "emoji": "🧑‍🎓"},
-    {
-        "id": 8, "name": "Ольга", "emoji": "👩💼"},
-    {
-        "id": 9, "name": "Виктор", "emoji": "👨🍳"},
-    {
-        "id": 10, "name": "Наталья", "emoji": "👩🎨"},
-    {
-        "id": 11, "name": "Андрей", "emoji": "🧑🚀"},
-    {
-        "id": 12, "name": "Татьяна", "emoji": "👩⚕️"},
+    {"id": 4, "name": "Елена", "emoji": "👱"},
+    {"id": 5, "name": "Сергей", "emoji": "👨‍🦱"},
+    {"id": 6, "name": "Анна", "emoji": "👩‍🦰"},
+    {"id": 7, "name": "Игорь", "emoji": "👴"},
+    {"id": 8, "name": "Ольга", "emoji": "👵"},
+    {"id": 9, "name": "Виктор", "emoji": "🤵"},
+    {"id": 10, "name": "Наталья", "emoji": "👩‍⚕️"},
+    {"id": 11, "name": "Андрей", "emoji": "👨‍🍳"},
+    {"id": 12, "name": "name": "Татьяна", "emoji": "👩‍🏫"},
 ]
 
-rooms: dict[str, dict] = {}
-def gen_room_code() -> str:
-    return "".join(random.choices(string.ascii_uppercase + string.digits, k=5))
+def gen_room_code():
+    return "".join(random.choices(string.ascii_uppercase + string.digits, k=6))
 
 async def broadcast(room_id: str, payload: dict):
-    room = rooms.get(room_id)
-    if not room:
+    if room_id not in rooms:
         return
-    data = json.dumps(payload, ensure_ascii=False)
-    for ws in list(room["players"].keys()):
+    return_val = json.dumps(payload, ensure_ascii=False)
+    for ws in list(rooms[room_id]["players"].keys()):
         if not ws.closed:
-            await ws.send_str(data)
+            await ws.send_str(return_val)
 
 async def handle_ws(request: web.Request):
-  ws = web.WebSocketResponse()
-  await ws.prepare(request)
+    ws = web.WebSocketResponse()
+    await ws.prepare(request)
+    
+    async for msg in ws:
+        if msg.type == WSMsgType.TEXT:
+            try:
+                data = json.loads(msg.data)
+                action = data.get("action")
+                
+                if action == "create_room":
+                    room_id = gen_room_code()
+                    rooms[room_id] = {"players": {}, "status": "waiting"}
+                    rooms[room_id]["players"][ws] = {"name": "", "role": ""}
+                    await ws.send_json({"type": "room_created", "room_id": room_id})
+                elif action == "join_room":
+                    room_id = data.get("room_id")
+                    if room_id in rooms:
+                        rooms[room_id]["players"][ws] = {"name": "", "role": ""}
+                        rooms[room_id]["status"] = "ready"
+                        await ws.send_json({"type": "joined_room", "room_id": room_id})
+                    else:
+                        await ws.send_json({"type": "error", "message": "Room not found"})
+                elif action == "answer":
+                    room_id = data.get("room_id")
+                    answer_value = data.get("value")
+                    if room_id in rooms:
+                        for player_ws in rooms[room_id]["players"].keys():
+                            if player_ws != ws:
+                                await player_ws.send_json({
+                                    "type": "answer",
+                                    "room_id": room_id,
+                                    "value": answer_value,
+                                })
+            except Exception as e:
+                print(f"Error:{"value": answer_value,
+                                })
+            except Exception as e:
+                print(f"Error: {e}")
+                
+    for room_id, room in list(rooms.items()):
+        if ws in room["players"]:
+            room["players"].pop(ws)
+            if not room["players"]:
+                del rooms[room_id]
+    return ws
 
-  async for msg in ws:
-    if msg.type == WSMsgType.TEXT:
-      try:
-        data = json.loads(msg.data)
-        action = data.get("action")
-
-        if action == "create_room":
-          room_id = str(uuid.uuid4())[:8]
-          rooms[room_id] = {"players": [ws], "status": "waiting"}
-          await ws.send_json({"type": "room_created", "room_id": room_id})
-
-        elif action == "join_room":
-          room_id = data.get("room_id")
-          if room_id in rooms:
-            rooms[room_id]["players"].append(ws)
-            rooms[room_id]["status"] = "ready"
-            await ws.send_json({"type": "joined_room", "room_id": room_id})
-          else:
-            await ws.send_json(
-                {"type": "error", "message": "Room not found"}
-            )
-
-        elif action == "answer":
-          room_id = data.get("room_id")
-          answer_value = data.get("value")
-          if room_id in rooms:
-            for player_ws in rooms[room_id]["players"]:
-              if player_ws != ws:
-                await player_ws.send_json({
-                    "type": "answer",
-                    "room_id": room_id,
-                    "value": answer_value,
-                })
-      except Exception as e:
-        print(f"Error: {e}")
-
-  for room_id, room in list(rooms.items()):
-    if ws in room["players"]:
-      room["players"].remove(ws)
-      if not room["players"]:
-          del rooms[room_id]
-          
-  return ws
-            
 async def index(request: web.Request):
     return web.FileResponse("static/index.html")
 
@@ -111,7 +101,7 @@ dp = Dispatcher()
 async def cmd_start(message: types.Message):
     kb = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(
-            text="🎮 Играть в «Угадай кто»",
+            text="Играть в «Угадай кто»",
             web_app=WebAppInfo(url=WEBAPP_URL),
         )
     ]])
@@ -124,11 +114,17 @@ async def cmd_start(message: types.Message):
 async def main():
     app = web.Application()
     app.router.add_static('/static', 'static')
-    app.router.add_get("/", index)
-    app.router.add_get("/ws", handle_ws)
-    app.router.add_get("/health", health)
-    web.run_app(app, host='0.0.0.0', port=int(os.environ.get('PORT', 8080)))
+    app.router.get("/", index)
+    app.router.get("/ws", handle_ws)
+    app.router.get("/health", health)
+    
     asyncio.create_task(dp.start_polling(bot))
+    
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, '0.0.0.0', PORT)
+    await site.start()
+    
     await asyncio.Future()
 
 if __name__ == "__main__":
