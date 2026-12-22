@@ -3,10 +3,10 @@ import json
 import os
 import random
 import string
-from aiohttp import web
-from aiogram import Bot, Dispatcher, types
-from aiogram.filters import CommandStart
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
+import uuid
+from aiohttp import web, WSMsgType
+
+rooms = {}
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "9021371804:AAHzcOm3GzkCTi7w4ZQYN6LxHZYQjNibbFA")
 
@@ -49,105 +49,54 @@ async def broadcast(room_id: str, payload: dict):
             await ws.send_str(data)
 
 async def handle_ws(request: web.Request):
-    ws = web.WebSocketResponse()
-    await ws.prepare(request)
-    current_room = None
-    
-    async for msg in ws:
-        
-            if msg.type != web.WSMsgType.TEXT:
-                continue
-            data = json.loads(msg.data)
-            action = data.get("action")
-        
-            if action == "create":
-                room_id = gen_room_code()
-                rooms[room_id] = {
-                    "players": {ws: {"name": data.get("name", "Игрок 1"), "secret": None}},
-                    "order": [ws],
-                    "turn": 0,
-                    "started": False,
-                }
-                current_room = room_id
-                await ws.send_str(json.dumps({
-                    "type": "joined",
-                    "room": room_id,
-                    "playerIndex": 0,
-                    "characters": CHARACTERS,
-                }, ensure_ascii=False))
+async def handle_ws(request):
+  ws = web.WebSocketResponse()
+  await ws.prepare(request)
 
-            elif action == "join":
-                room_id = data.get("room", "").strip().upper()
-                room = rooms.get(room_id)
-                if not room or len(room["players"]) >= 2:
-                    await ws.send_str(json.dumps({"type": "error", "message": "Комната не найдена или заполнена"}, ensure_ascii=False))
-                    continue
-                room["players"][ws] = {"name": data.get("name", "Игрок 2"), "secret": None}
-                room["order"].append(ws)
-                current_room = room_id
-                await ws.send_str(json.dumps({
-                    "type": "joined",
-                    "room": room_id,
-                    "playerIndex": 1,
-                    "characters": CHARACTERS,
-                }, ensure_ascii=False))
-                await broadcast(room_id, {"type": "ready", "message": "Оба игрока подключились! Выберите своего секретного персонажа."})
-            elif action == "answer":
-                answer_value = data.get("value")
-                if current_room:
-                     await broadcast(current_room, {
-                         "type": "turn_update",
-                         "answer": answer_value,
-                         "turn": "player1" if data.get("role") == "player2" else "player2"
-                     })
-                
-            elif action == "select_secret" and current_room:
-                room = rooms[current_room]
-                room["players"][ws]["secret"] = int(data["characterId"])
-                await ws.send_str(json.dumps({"type": "secret_ok", "characterId": int(data["characterId"])}))
-                if len(room["players"]) == 2 and all(p["secret"] is not None for p in room["players"].values()):
-                    room["started"] = True
-                    await broadcast(current_room, {"type": "start", "turn": room["turn"]})
+  async for msg in ws:
+    if msg.type == WSMsgType.TEXT:
+      try:
+        data = json.loads(msg.data)
+        action = data.get("action")
 
-            elif action == "chat" and current_room:
-                room = rooms[current_room]
-                sender = room["players"][ws]["name"]
-                await broadcast(current_room, {"type": "chat", "sender": sender, "text": data.get("text", "")})
+        if action == "create_room":
+          room_id = str(uuid.uuid4())[:8]
+          rooms[room_id] = {"players": [ws], "status": "waiting"}
+          await ws.send_json({"type": "room_created", "room_id": room_id})
 
-            elif action == "end_turn" and current_room:
-                room = rooms[current_room]
-                room["turn"] = 1 - room["turn"]
-                await broadcast(current_room, {"type": "turn", "turn": room["turn"]})
+        elif action == "join_room":
+          room_id = data.get("room_id")
+          if room_id in rooms:
+            rooms[room_id]["players"].append(ws)
+            rooms[room_id]["status"] = "ready"
+            await ws.send_json({"type": "joined_room", "room_id": room_id})
+          else:
+            await ws.send_json(
+                {"type": "error", "message": "Room not found"}
+            )
 
-            elif action == "guess" and current_room:
-                room = rooms[current_room]
-                guess_id = int(data["characterId"])
-                opponent_ws = next((p_ws for p_ws in room["players"] if p_ws is not ws), None)
-                if not opponent_ws:
-                    continue
-                opponent_secret = room["players"][opponent_ws]["secret"]
-                winner_name = room["players"][ws]["name"] if guess_id == opponent_secret else room["players"][opponent_ws]["name"]
-                correct = guess_id == opponent_secret
-                await broadcast(current_room, {
-                    "type": "game_over",
-                    "winner": winner_name,
-                    "correct": correct,
-                    "guessedId": guess_id,
-                    "opponentSecret": opponent_secret,
+        elif action == "answer":
+          room_id = data.get("room_id")
+          answer_value = data.get("value")
+          if room_id in rooms:
+            for player_ws in rooms[room_id]["players"]:
+              if player_ws != ws:
+                await player_ws.send_json({
+                    "type": "answer",
+                    "room_id": room_id,
+                    "value": answer_value,
                 })
+      except Exception as e:
+        print(f"Error: {e}")
 
-    if current_room and current_room in rooms:
-        room = rooms[current_room]
-        room["players"].pop(ws, None)
-        if ws in room["order"]:
-            room["order"].remove(ws)
-        if not room["players"]:
-            rooms.pop(current_room, None)
-        else:
-            await broadcast(current_room, {"type": "opponent_left"})
+  for room_id, room in list(rooms.items()):
+    if ws in room["players"]:
+      room["players"].remove(ws)
+      if not room["players"]:
+          del rooms[room_id]
+          
+   return ws
             
-    return ws
-
 async def index(request: web.Request):
     return web.FileResponse("static/index.html")
 
