@@ -3,6 +3,8 @@ import socketserver
 from http.server import SimpleHTTPRequestHandler
 import telebot
 import random
+from http.server import SimpleHTTPRequestHandler
+
 
 # Инициализация бота с использованием вашего токена
 TOKEN = '9021371804:AAHzcOm3GzkCTi7w4ZQYN6LxHZYQjNibbFA'
