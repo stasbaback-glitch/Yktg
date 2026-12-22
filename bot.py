@@ -5,9 +5,9 @@ bot = telebot.TeleBot(TOKEN)
 users_games = {}
 @bot.message_handler(commands=['start', 'help'])
 def send_welcome(message):
-characters = ["Спанч Боб", "Патрик", "Сквидвард", "Мистер Крабс", "Планктон", "Сэнди"]
-target_char = random.choice(characters)
-users_games[message.chat.id] = {'target': target_char, 'attempts': 0}
+  characters = ["Спанч Боб", "Патрик", "Сквидвард", "Мистер Крабс", "Планктон", "Сэнди"]
+  target_char = random.choice(characters)
+  users_games[message.chat.id] = {'target': target_char, 'attempts': 0}
 bot.reply_to(message, "Привет! Добро пожаловать в игру «Угадай кто»! Кто-то из них загадан.")
 @bot.message_handler(func=lambda message: True)
 def handle_guess(message):
