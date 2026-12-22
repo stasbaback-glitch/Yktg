@@ -1,6 +1,6 @@
 import telebot import random
 Инициализация бота с использованием вашего токена
-TOKEN = 'YOUR_BOT_TOKEN' bot = telebot.TeleBot(TOKEN)
+TOKEN = '9021371804:AAE1S5c6vh7D4iBLkGTe5M61kb6gdDaXWzo' bot = telebot.TeleBot(TOKEN)
 Словарь для хранения загаданных персонажей для каждого пользователя
 users_games = {}
 @bot.message_handler(commands=['start', 'help']) def send_welcome(message): bot.reply_to(message, "Привет! Добро пожаловать в игру «Угадай кто». Я загадал известного персонажа. Попробуй угадать!") characters = ["Гарри Поттер", "Шерлок Холмс", "Человек-паук", "Бэтмен", "Дарт Вейдер"] users_games[message.chat.id] = { 'target': random.choice(characters), 'attempts': 0 } bot.send_message(message.chat.id, "Я загадал персонажа. Напиши свое предположение!")
