@@ -165,6 +165,7 @@ async def cmd_start(message: types.Message):
 
 async def main():
     app = web.Application()
+    app.router.add_static('/static', 'static')
     app.router.add_get("/", index)
     app.router.add_get("/ws", handle_ws)
     app.router.add_get("/health", health)
