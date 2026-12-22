@@ -51,6 +51,15 @@
       <button onclick="sendChat()">Отправить</button>
     </div>
   </div>
+  <pre><div id="turnStatus">Ожидание хода...</div>
+<div id="questionArea">
+<input id="questionInput" type="text" placeholder="Задайте вопрос..." />
+<button id="sendBtn" onclick="sendQuestion()">Отправить</button>
+</div>
+<div id="answerButtons" style="display: none;">
+<button id="btnYes" onclick="sendAnswer('Да')">Да</button>
+<button id="btnNo" onclick="sendAnswer('Нет')">Нет</button>
+</div></pre>
 </div>
 
 <script>
@@ -116,6 +125,29 @@
       alert('Ошибка подключения к серверу. Попробуйте обновить страницу.');
     }
   }
+  ​function updateTurnUI(state, myRole) {
+const isMyTurn = state.turn === myRole;
+const questionInput = document.getElementById("questionInput");
+const sendBtn = document.getElementById("sendBtn");
+const answerButtons = document.getElementById("answerButtons");
+const btnYes = document.getElementById("btnYes");
+const btnNo = document.getElementById("btnNo");
+const turnStatus = document.getElementById("turnStatus");
+​const canAsk = myRole === "player1" && isMyTurn && state.phase === "question";
+questionInput.disabled = !canAsk;
+sendBtn.disabled = !canAsk;
+​const canAnswer = myRole === "player2" && isMyTurn && state.phase === "answer";
+answerButtons.style.display = myRole === "player2" ? "flex" : "none";
+btnYes.disabled = !canAnswer;
+btnNo.disabled = !canAnswer;
+​turnStatus.textContent = isMyTurn ? "Ваш ход" : "Ход соперника...";
+}
+​function sendAnswer(value) {
+ws.send(JSON.stringify({ action: "answer", value }));
+}
+​if (msg.type === "turn_update") {
+updateTurnUI(msg, myRole);
+}
 
   function selectSecret(id) {
     ws.send(JSON.stringify({ action: 'select_secret', characterId: id }));
