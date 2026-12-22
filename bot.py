@@ -5,6 +5,7 @@ import random
 import string
 import uuid
 from aiohttp import web, WSMsgType
+from aiogram import Bot
 
 rooms = {}
 
