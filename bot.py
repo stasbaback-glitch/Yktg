@@ -65,7 +65,7 @@ async def handle_ws(request: web.Request):
                     else:
                         await ws.send_json({"type": "error", "message": "Room not found"})
                     elif action == "answer":
-            room_id = data.get("room_id")
+                    room_id = data.get("room_id")
             answer_value = data.get("value")
             if room_id in rooms:
                 for player_ws in rooms[room_id]["players"].keys():
