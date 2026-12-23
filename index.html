@@ -89,7 +89,7 @@
     const bg = bgColors[i % 8];
     const hair = hairColors[(i * 3 + Math.floor(i / 8)) % 8];
     const clothes = clothesColors[(i * 5) % 8];
-    const url = "https://api.dicebear.com/9.x/avataaars/svg?seed=" + name "&backgroundColor=" + bg + "&hairColor=" + hair + "&clothesColor=" + clothes;
+    const url = "https://api.dicebear.com/9.x/avataaars/svg?seed=" + name + "&backgroundColor=" + bg + "&hairColor=" + hair + "&clothesColor=" + clothes;
     card.innerHTML = '<img src="' + url + '" alt="' + name + '"><span>' + name.toUpperCase() + '</span>';
     card.onclick = () => onCard(card, name);
     board.appendChild(card);
