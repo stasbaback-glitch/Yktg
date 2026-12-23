@@ -3,7 +3,7 @@ import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from telebot import TeleBot
 
-TOKEN = "9021371804:AAEr0YLP09iwe9bqvPGunBGkz0-DqKguY8w"
+TOKEN = "9021371804:AAFzWJuV8ByDNcH_8m5t0Y2rvHyZd3oHiH8"
 PORT = int(os.environ.get("PORT", 8080))
 
 class HealthHandler(BaseHTTPRequestHandler):
@@ -19,21 +19,17 @@ def run_web_server():
 bot = TeleBot(TOKEN)
 
 @bot.message_handler(func=lambda message: True)
-def handle_guess(message):
+def handle_msg(message):
     try:
         if message.text.isdigit():
             bot.reply_to(message, "Кажется, нужно выбрать номер.")
         else:
             bot.reply_to(message, "Принято, записал!")
     except Exception as e:
-        print(f"Ошибка: {e}")
+        print(f"Ошибка ответа: {e}")
 
 if __name__ == "__main__":
     server_thread = threading.Thread(target=run_web_server, daemon=True)
     server_thread.start()
     
-    while True:
-        try:
-            bot.infinity_polling(timeout=60, long_polling_timeout=60)
-        except Exception as e:
-            print(f"Сбой пуллинга: {e}")
+    bot.infinity_polling(timeout=60)
