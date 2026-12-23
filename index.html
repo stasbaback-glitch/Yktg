@@ -18,10 +18,10 @@
     transition: transform .3s, opacity .3s;
   }
   .card.secret { border-color: gold; box-shadow: 0 0 8px gold; }
-  .card img { width: 100%; display: block; }
+  .card img { width: 100%; display: block; border-radius: 4px; }
   .card span {
     display: block; background: #1f6b4a; color: #fff;
-    font-size: 12px; font-weight: bold; border-radius: 4px; padding: 2px;
+    font-size: 12px; font-weight: bold; border-radius: 4px; padding: 2px; margin-top: 2px;
   }
   .card.down { transform: rotateX(70deg); opacity: .25; }
   #panel { max-width: 480px; margin: 0 auto; padding: 0 10px 20px; }
@@ -68,6 +68,10 @@
     "Richard","Anna","Max","Sofia","Oscar","Julia","Victor","Nina",
     "Henry","Alice","George","Maria","Leo","Eva","Ivan","Olga"];
 
+  const bgColors = ["ffadad","ffd6a5","fdffb6","caffbf","9bf6ff","a0c4ff","bdb2ff","ffc6ff"];
+  const hairColors = ["2c1b18","c93305","f59797","b58143","ecdcbf","724133","a55728","e8e1e1"];
+  const clothesColors = ["ff488e","3c4f5c","65c9ff","ff5c5c","25557c","a7ffc4","ffafb9","ffffb1"];
+
   let secret = null, guessMode = false, ws = null;
   const board = document.getElementById("board");
   const logEl = document.getElementById("log");
@@ -79,10 +83,13 @@
   }
   function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 
-  names.forEach(name => {
+  names.forEach((name, i) => {
     const card = document.createElement("div");
     card.className = "card";
-    const url = "https://api.dicebear.com/9.x/avataaars/svg?seed=" + name;
+    const bg = bgColors[i % 8];
+    const hair = hairColors[(i * 3 + Math.floor(i / 8)) % 8];
+    const clothes = clothesColors[(i * 5) % 8];
+    const url = "https://api.dicebear.com/9.x/avataaars/svg?seed=" + name "&backgroundColor=" + bg + "&hairColor=" + hair + "&clothesColor=" + clothes;
     card.innerHTML = '<img src="' + url + '" alt="' + name + '"><span>' + name.toUpperCase() + '</span>';
     card.onclick = () => onCard(card, name);
     board.appendChild(card);
