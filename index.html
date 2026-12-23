@@ -38,6 +38,15 @@
   button.green { background: #1f9b5a; }
   button.gray { background: #556; }
   #answers { display: none; }
+  #over {
+    display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(8, 25, 40, .92); z-index: 10;
+    flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 20px;
+  }
+  #over h1 { font-size: 30px; margin: 0 0 12px; }
+  #over p { font-size: 18px; margin: 0 0 24px; }
+  #over button { font-size: 20px; padding: 14px 24px; }
 </style>
 </head>
 <body>
@@ -57,6 +66,13 @@
     <button class="gray" id="guessBtn" onclick="toggleGuess()">Я знаю, кто это!</button>
   </div>
 </div>
+
+<div id="over">
+  <h1>Игра окончена</h1>
+  <p id="overText"></p>
+  <button class="green" onclick="restart(true)">Играть снова</button>
+</div>
+
 <script>
   const tg = window.Telegram && Telegram.WebApp;
   if (tg) { tg.ready(); tg.expand(); }
@@ -72,10 +88,11 @@
   const hairColors = ["2c1b18","c93305","f59797","b58143","ecdcbf","724133","a55728","e8e1e1"];
   const clothesColors = ["ff488e","3c4f5c","65c9ff","ff5c5c","25557c","a7ffc4","ffafb9","ffffb1"];
 
-  let secret = null, guessMode = false, ws = null;
+  let secret = null, guessMode = false, gameOver = false, ws = null;
   const board = document.getElementById("board");
   const logEl = document.getElementById("log");
   const statusEl = document.getElementById("status");
+  const overEl = document.getElementById("over");
 
   function log(t) {
     logEl.innerHTML += "<div>" + t + "</div>";
@@ -95,7 +112,28 @@
     board.appendChild(card);
   });
 
+  function endGame(text) {
+    gameOver = true;
+    document.getElementById("overText").textContent = text;
+    overEl.style.display = "flex";
+  }
+
+  function restart(fromMe) {
+    if (fromMe) send({ type: "restart" });
+    secret = null;
+    guessMode = false;
+    gameOver = false;
+    document.querySelectorAll(".card").forEach(c => c.classList.remove("down", "secret"));
+    document.getElementById("guessBtn").textContent = "Я знаю, кто это!";
+    document.getElementById("answers").style.display = "none";
+    overEl.style.display = "none";
+    logEl.innerHTML = "";
+    statusEl.textContent = "Выбери своего героя: нажми на карточку";
+    log("Новая игра! Загадай героя.");
+  }
+
   function onCard(card, name) {
+    if (gameOver) return;
     if (!secret) {
       secret = name;
       card.classList.add("secret");
@@ -115,6 +153,7 @@
   }
 
   function toggleGuess() {
+    if (gameOver) return;
     if (!secret) { log("Сначала выбери своего героя."); return; }
     guessMode = !guessMode;
     document.getElementById("guessBtn").textContent =
@@ -122,6 +161,7 @@
   }
 
   function ask() {
+    if (gameOver) return;
     const input = document.getElementById("q");
     const text = input.value.trim();
     if (!text) return;
@@ -131,6 +171,7 @@
   }
 
   function answer(text) {
+    if (gameOver) return;
     send({ type: "answer", text: text });
     log("Ты ответил: " + text);
     document.getElementById("answers").style.display = "none";
@@ -145,6 +186,7 @@
       const m = JSON.parse(e.data);
       if (m.type === "ready") log("Соперник на месте. Играйте!");
       if (m.type === "question") {
+        if (gameOver) return;
         log("Соперник: " + m.text);
         document.getElementById("answers").style.display = "flex";
       }
@@ -152,11 +194,22 @@
       if (m.type === "guess") {
         const ok = m.name === secret;
         send({ type: "result", correct: ok, secret: secret });
-        log(ok ? "Соперник угадал! Ты проиграл." : "Соперник ошибся: это не " + m.name);
+        if (ok) {
+          log("Соперник угадал!");
+          endGame("Соперник угадал твоего героя: " + secret + ". Ты проиграл.");
+        } else {
+          log("Соперник ошибся: это не " + m.name);
+        }
       }
       if (m.type === "result") {
-        log(m.correct ? "Ты угадал! Победа!" : "Мимо. Его герой был не тот.");
+        if (m.correct) {
+          log("Ты угадал!");
+          endGame("Ты угадал! Это был " + m.secret + ". Победа!");
+        } else {
+          log("Мимо. Его герой был не тот.");
+        }
       }
+      if (m.type === "restart") restart(false);
     };
   }
   connect();
