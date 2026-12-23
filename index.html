@@ -298,6 +298,12 @@
     updateUI();
   }
 
+  // Напоминаем сопернику о себе: кто мы и выбрали ли героя
+  function sync() {
+    send({ type: "hello", uid: uid });
+    if (secret) send({ type: "chosen" });
+  }
+
   function connect() {
     if (solo) { log("Тестовый режим: без соперника."); updateUI(); return; }
     ws = new WebSocket("wss://" + server + "/ws?room=" + room + "&uid=" + uid);
@@ -307,7 +313,7 @@
       const m = JSON.parse(e.data);
       if (m.type === "ready") {
         log("Соперник на месте. Выбирайте героев!");
-        send({ type: "hello", uid: uid });
+        sync();
       }
       if (m.type === "hello") {
         if (!started) {
@@ -317,8 +323,10 @@
         }
       }
       if (m.type === "chosen") {
-        oppChosen = true;
-        log("Соперник выбрал героя.");
+        if (!oppChosen) {
+          oppChosen = true;
+          log("Соперник выбрал героя.");
+        }
         maybeStart();
         updateUI();
       }
@@ -358,6 +366,12 @@
     updateUI();
   }
   connect();
+
+  // Пока игра не началась, повторяем сообщения каждые 3 секунды,
+  // чтобы ничего не потерялось, если соперник подключился позже
+  setInterval(() => {
+    if (!solo && !started && !gameOver) sync();
+  }, 3000);
 </script>
 </body>
 </html>
