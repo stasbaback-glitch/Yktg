@@ -7,37 +7,39 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   body { margin: 0; background: #1d5a8a; font-family: sans-serif; color: #fff; }
-  #status { text-align: center; padding: 10px; font-weight: bold; background: #123f61; }
+  #status { text-align: center; padding: 6px; font-size: 14px; font-weight: bold; background: #123f61; }
   #board {
-    display: grid; grid-template-columns: repeat(4, 1fr);
-    gap: 8px; padding: 10px; max-width: 480px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 4px; padding: 6px; max-width: 480px; margin: 0 auto;
   }
   .card {
-    background: #fff; border: 3px solid #2a6fdb; border-radius: 8px;
-    text-align: center; cursor: pointer; padding: 4px 2px;
+    background: #fff; border: 2px solid #2a6fdb; border-radius: 6px;
+    text-align: center; cursor: pointer; padding: 2px;
     transition: transform .3s, opacity .3s;
   }
-  .card.secret { border-color: gold; box-shadow: 0 0 8px gold; }
+  .card.secret { border-color: gold; box-shadow: 0 0 6px gold; }
   .card img { width: 100%; display: block; border-radius: 4px; }
   .card span {
     display: block; background: #1f6b4a; color: #fff;
-    font-size: 12px; font-weight: bold; border-radius: 4px; padding: 2px; margin-top: 2px;
+    font-size: 9px; font-weight: bold; border-radius: 3px; padding: 1px 0; margin-top: 2px;
+    white-space: nowrap; overflow: hidden;
   }
   .card.down { transform: rotateX(70deg); opacity: .25; }
-  #panel { max-width: 480px; margin: 0 auto; padding: 0 10px 20px; }
+  #panel { max-width: 480px; margin: 0 auto; padding: 0 6px 8px; }
   #log {
-    background: #0e2e47; border-radius: 8px; padding: 8px;
-    height: 120px; overflow-y: auto; font-size: 14px; margin-bottom: 8px;
+    background: #0e2e47; border-radius: 6px; padding: 6px;
+    height: 64px; overflow-y: auto; font-size: 13px; margin-bottom: 6px;
   }
-  .row { display: flex; gap: 6px; margin-bottom: 6px; }
-  input { flex: 1; padding: 10px; border-radius: 6px; border: 0; font-size: 16px; }
+  .row { display: flex; gap: 4px; margin-bottom: 4px; }
+  input { flex: 1; min-width: 0; padding: 8px; border-radius: 6px; border: 0; font-size: 15px; }
   button {
-    padding: 10px 14px; border: 0; border-radius: 6px;
-    font-size: 16px; font-weight: bold; background: #e8452c; color: #fff;
+    padding: 8px 12px; border: 0; border-radius: 6px;
+    font-size: 15px; font-weight: bold; background: #e8452c; color: #fff;
   }
   button.green { background: #1f9b5a; }
-  button.gray { background: #556; }
+  button.gray { background: #556; flex: 1; }
   #answers { display: none; }
+  #answers button { flex: 1; }
   #over {
     display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
     background: rgba(8, 25, 40, .92); z-index: 10;
@@ -59,7 +61,7 @@
     <button onclick="answer('Нет')">Нет</button>
   </div>
   <div class="row">
-    <input id="q" placeholder="Вопрос, на который можно ответить да или нет">
+    <input id="q" placeholder="Вопрос: да или нет?">
     <button onclick="ask()">Спросить</button>
   </div>
   <div class="row">
@@ -83,30 +85,35 @@
   // Кожа: светлая, средняя, смуглая, тёмная
   const S1 = "ffdbb4", S2 = "edb98a", S3 = "d08b5b", S4 = "ae5d29";
 
-  // name, причёска, цвет волос, кожа, борода, очки, одежда, фон
+  // Фоны только холодные, одежда только тёмная и насыщенная,
+  // чтобы ничего не сливалось с кожей и волосами
+  const B1 = "b6e3f4", B2 = "c0aede", B3 = "a8e6cf", B4 = "8ecae6";
+  const C_RED = "b3261e", C_GREEN = "1b7a4b", C_NAVY = "25557c",
+        C_PURPLE = "6a3fa0", C_DARK = "262e33", C_ORANGE = "d35400";
+
   const heroes = [
     // мужчины
-    { name: "Алексей",  top: "shortFlat",   hair: "2c1b18", skin: S1, beard: "",             glasses: "",             clothes: "3c4f5c", bg: "ffd6a5" },
-    { name: "Дмитрий",  top: "shortCurly",  hair: "a55728", skin: S2, beard: "beardMedium",  glasses: "",             clothes: "ff5c5c", bg: "9bf6ff" },
-    { name: "Иван",     top: "theCaesar",   hair: "ecdcbf", skin: S1, beard: "",             glasses: "round",        clothes: "65c9ff", bg: "caffbf" },
-    { name: "Сергей",   top: "shortWaved",  hair: "724133", skin: S3, beard: "moustacheFancy", glasses: "",           clothes: "25557c", bg: "ffadad" },
-    { name: "Павел",    top: "shortRound",  hair: "e8e1e1", skin: S1, beard: "beardMajestic", glasses: "prescription01", clothes: "a7ffc4", bg: "bdb2ff" },
-    { name: "Николай",  top: "shaggy",      hair: "c93305", skin: S2, beard: "",             glasses: "sunglasses",   clothes: "ffffb1", bg: "a0c4ff" },
-    { name: "Максим",   top: "fro",         hair: "2c1b18", skin: S4, beard: "",             glasses: "",             clothes: "ff488e", bg: "fdffb6" },
-    { name: "Андрей",   top: "shavedSides", hair: "b58143", skin: S2, beard: "beardLight",   glasses: "wayfarers",    clothes: "3c4f5c", bg: "ffc6ff" },
-    { name: "Олег",     top: "sides",       hair: "4a312c", skin: S3, beard: "moustacheMagnum", glasses: "",          clothes: "ff5c5c", bg: "caffbf" },
-    { name: "Виктор",   top: "theCaesarAndSidePart", hair: "d6b370", skin: S1, beard: "", glasses: "prescription02", clothes: "25557c", bg: "ffd6a5" },
+    { name: "Алексей",  top: "shortFlat",   hair: "2c1b18", skin: S1, beard: "",               glasses: "",               clothes: C_RED,    bg: B1 },
+    { name: "Дмитрий",  top: "shortCurly",  hair: "a55728", skin: S2, beard: "beardMedium",    glasses: "",               clothes: C_GREEN,  bg: B2 },
+    { name: "Иван",     top: "theCaesar",   hair: "ecdcbf", skin: S1, beard: "",               glasses: "round",          clothes: C_NAVY,   bg: B3 },
+    { name: "Сергей",   top: "shortWaved",  hair: "724133", skin: S3, beard: "moustacheFancy", glasses: "",               clothes: C_PURPLE, bg: B4 },
+    { name: "Павел",    top: "shortRound",  hair: "e8e1e1", skin: S1, beard: "beardMajestic",  glasses: "prescription01", clothes: C_DARK,   bg: B2 },
+    { name: "Николай",  top: "shaggy",      hair: "c93305", skin: S2, beard: "",               glasses: "sunglasses",     clothes: C_GREEN,  bg: B1 },
+    { name: "Максим",   top: "fro",         hair: "2c1b18", skin: S4, beard: "",               glasses: "",               clothes: C_ORANGE, bg: B3 },
+    { name: "Андрей",   top: "shavedSides", hair: "b58143", skin: S2, beard: "beardLight",     glasses: "wayfarers",      clothes: C_RED,    bg: B4 },
+    { name: "Олег",     top: "sides",       hair: "4a312c", skin: S3, beard: "moustacheMagnum", glasses: "",              clothes: C_PURPLE, bg: B1 },
+    { name: "Виктор",   top: "theCaesarAndSidePart", hair: "d6b370", skin: S1, beard: "",   glasses: "prescription02", clothes: C_NAVY,   bg: B2 },
     // женщины
-    { name: "Анна",     top: "straight01",  hair: "b58143", skin: S1, beard: "", glasses: "",              clothes: "ff488e", bg: "a0c4ff" },
-    { name: "Мария",    top: "bob",         hair: "2c1b18", skin: S2, beard: "", glasses: "round",         clothes: "65c9ff", bg: "ffadad" },
-    { name: "Ольга",    top: "bun",         hair: "c93305", skin: S1, beard: "", glasses: "",              clothes: "a7ffc4", bg: "fdffb6" },
-    { name: "Елена",    top: "curly",       hair: "724133", skin: S3, beard: "", glasses: "",              clothes: "ffafb9", bg: "9bf6ff" },
-    { name: "Наталья",  top: "longButNotTooLong", hair: "ecdcbf", skin: S1, beard: "", glasses: "prescription01", clothes: "3c4f5c", bg: "bdb2ff" },
-    { name: "Катя",     top: "straight02",  hair: "f59797", skin: S2, beard: "", glasses: "",              clothes: "ffffb1", bg: "caffbf" },
-    { name: "Юлия",     top: "bigHair",     hair: "2c1b18", skin: S4, beard: "", glasses: "",              clothes: "ff5c5c", bg: "ffc6ff" },
-    { name: "Ирина",    top: "curvy",       hair: "a55728", skin: S2, beard: "", glasses: "wayfarers",     clothes: "25557c", bg: "ffd6a5" },
-    { name: "Алиса",    top: "straightAndStrand", hair: "d6b370", skin: S1, beard: "", glasses: "",        clothes: "ff488e", bg: "9bf6ff" },
-    { name: "Вера",     top: "frida",       hair: "4a312c", skin: S3, beard: "", glasses: "sunglasses",    clothes: "65c9ff", bg: "fdffb6" }
+    { name: "Анна",     top: "straight01",  hair: "b58143", skin: S1, beard: "", glasses: "",               clothes: C_PURPLE, bg: B3 },
+    { name: "Мария",    top: "bob",         hair: "2c1b18", skin: S2, beard: "", glasses: "round",          clothes: C_RED,    bg: B4 },
+    { name: "Ольга",    top: "bun",         hair: "c93305", skin: S1, beard: "", glasses: "",               clothes: C_NAVY,   bg: B2 },
+    { name: "Елена",    top: "curly",       hair: "724133", skin: S3, beard: "", glasses: "",               clothes: C_GREEN,  bg: B1 },
+    { name: "Наталья",  top: "longButNotTooLong", hair: "ecdcbf", skin: S1, beard: "", glasses: "prescription01", clothes: C_DARK, bg: B4 },
+    { name: "Катя",     top: "straight02",  hair: "f59797", skin: S2, beard: "", glasses: "",               clothes: C_NAVY,   bg: B3 },
+    { name: "Юлия",     top: "bigHair",     hair: "2c1b18", skin: S4, beard: "", glasses: "",               clothes: C_ORANGE, bg: B1 },
+    { name: "Ирина",    top: "curvy",       hair: "a55728", skin: S2, beard: "", glasses: "wayfarers",      clothes: C_GREEN,  bg: B2 },
+    { name: "Алиса",    top: "straightAndStrand", hair: "d6b370", skin: S1, beard: "", glasses: "",         clothes: C_RED,    bg: B4 },
+    { name: "Вера",     top: "frida",       hair: "4a312c", skin: S3, beard: "", glasses: "sunglasses",     clothes: C_PURPLE, bg: B3 }
   ];
 
   function avatarUrl(h) {
