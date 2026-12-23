@@ -19,7 +19,7 @@
   #randBtn { background: #6a3fa0; padding: 8px 10px; font-size: 14px; }
   #board {
     display: grid; grid-template-columns: repeat(5, 1fr);
-    gap: 4px; padding: 6px; max-width: 480px; margin: 0 auto;
+    gap: 4px; padding: 6px; max-width: 480px; margin: 0 auto; min-height: 120px;
   }
   .card {
     background: #fff; border: 2px solid #2a6fdb; border-radius: 6px;
@@ -63,7 +63,7 @@
 </style>
 </head>
 <body>
-<div id="status">Выбери своего героя: нажми на карточку</div>
+<div id="status">Загружаем доску...</div>
 <div id="mine">
   <img id="mineImg" alt="">
   <div id="mineText">Нажми на карточку или выбери случайного</div>
@@ -99,46 +99,82 @@
   const room = p.get("room"), uid = p.get("uid"), server = p.get("server");
   const solo = !room || !server;
 
+  // ---------- Наборы для генерации героев ----------
   // Кожа: светлая, средняя, смуглая, тёмная
   const S1 = "ffdbb4", S2 = "edb98a", S3 = "d08b5b", S4 = "ae5d29";
-
   // Фоны только холодные, одежда только тёмная и насыщенная
-  const B1 = "b6e3f4", B2 = "c0aede", B3 = "a8e6cf", B4 = "8ecae6";
-  const C_RED = "b3261e", C_GREEN = "1b7a4b", C_NAVY = "25557c",
-        C_PURPLE = "6a3fa0", C_DARK = "262e33", C_ORANGE = "d35400";
+  const BGS = ["b6e3f4", "c0aede", "a8e6cf", "8ecae6"];
+  const CLOTHES = ["b3261e", "1b7a4b", "25557c", "6a3fa0", "262e33", "d35400"];
+  const SKINS = [S1, S2, S3, S4];
+  const HAIRS = ["2c1b18", "4a312c", "724133", "a55728", "b58143", "d6b370", "ecdcbf", "c93305", "e8e1e1"];
+  const FEMALE_HAIRS = HAIRS.concat(["f59797"]);
+  const MALE_TOPS = ["shortFlat", "shortCurly", "theCaesar", "shortWaved", "shortRound", "shaggy",
+    "fro", "shavedSides", "sides", "theCaesarAndSidePart", "shaggyMullet", "frizzle", "dreads01"];
+  const FEMALE_TOPS = ["straight01", "straight02", "straightAndStrand", "bob", "bun", "curly",
+    "longButNotTooLong", "bigHair", "curvy", "frida", "miaWallace", "dreads02"];
+  const BEARDS = ["beardLight", "beardMedium", "beardMajestic", "moustacheFancy", "moustacheMagnum"];
+  const GLASSES = ["round", "prescription01", "prescription02", "wayfarers", "sunglasses"];
 
-  // 25 героев в перемешанном порядке: 13 мужчин и 12 женщин
-  const heroes = [
-    { name: "Алексей",  top: "shortFlat",   hair: "2c1b18", skin: S1, beard: "",               glasses: "",               clothes: C_RED,    bg: B1 },
-    { name: "Мария",    top: "bob",         hair: "2c1b18", skin: S2, beard: "",               glasses: "round",          clothes: C_RED,    bg: B4 },
-    { name: "Павел",    top: "shortRound",  hair: "e8e1e1", skin: S1, beard: "beardMajestic",  glasses: "prescription01", clothes: C_DARK,   bg: B2 },
-    { name: "Артём",    top: "shaggyMullet", hair: "724133", skin: S1, beard: "",              glasses: "round",          clothes: C_ORANGE, bg: B2 },
-    { name: "Катя",     top: "straight02",  hair: "f59797", skin: S2, beard: "",               glasses: "",               clothes: C_NAVY,   bg: B3 },
+  const MALE_NAMES = ["Алексей", "Дмитрий", "Иван", "Сергей", "Павел", "Николай", "Максим", "Андрей",
+    "Олег", "Виктор", "Артём", "Борис", "Роман", "Кирилл", "Михаил", "Егор", "Денис", "Антон",
+    "Владимир", "Григорий", "Фёдор", "Тимофей", "Глеб", "Руслан", "Лев", "Матвей", "Семён", "Игорь",
+    "Юрий", "Вадим", "Степан", "Тимур", "Данил", "Артур", "Илья", "Ярослав"];
+  const FEMALE_NAMES = ["Анна", "Мария", "Ольга", "Елена", "Наталья", "Катя", "Юлия", "Ирина",
+    "Алиса", "Вера", "Светлана", "Таня", "Дарья", "Полина", "Ксения", "Софья", "Алёна", "Валерия",
+    "Диана", "Лариса", "Галина", "Людмила", "Надежда", "Оксана", "Яна", "Кристина", "Евгения",
+    "Алина", "Вероника", "Тамара", "Нина", "Зоя", "Милана", "Лиза", "Мила", "Регина"];
 
-    { name: "Ольга",    top: "bun",         hair: "c93305", skin: S1, beard: "",               glasses: "",               clothes: C_NAVY,   bg: B2 },
-    { name: "Юлия",     top: "bigHair",     hair: "2c1b18", skin: S4, beard: "",               glasses: "",               clothes: C_ORANGE, bg: B1 },
-    { name: "Сергей",   top: "shortWaved",  hair: "724133", skin: S3, beard: "moustacheFancy", glasses: "",               clothes: C_PURPLE, bg: B4 },
-    { name: "Борис",    top: "dreads01",    hair: "4a312c", skin: S4, beard: "",               glasses: "wayfarers",      clothes: C_GREEN,  bg: B4 },
-    { name: "Елена",    top: "curly",       hair: "724133", skin: S3, beard: "",               glasses: "",               clothes: C_GREEN,  bg: B1 },
+  // Генератор случайных чисел по числу-зерну: у обоих игроков получится одинаковое
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
 
-    { name: "Максим",   top: "fro",         hair: "2c1b18", skin: S4, beard: "",               glasses: "",               clothes: C_ORANGE, bg: B3 },
-    { name: "Алиса",    top: "straightAndStrand", hair: "d6b370", skin: S1, beard: "",         glasses: "",               clothes: C_RED,    bg: B4 },
-    { name: "Олег",     top: "sides",       hair: "4a312c", skin: S3, beard: "moustacheMagnum", glasses: "",              clothes: C_PURPLE, bg: B1 },
-    { name: "Таня",     top: "dreads02",    hair: "2c1b18", skin: S4, beard: "",               glasses: "",               clothes: C_RED,    bg: B2 },
-    { name: "Дмитрий",  top: "shortCurly",  hair: "a55728", skin: S2, beard: "beardMedium",    glasses: "",               clothes: C_GREEN,  bg: B2 },
+  function generateHeroes(seed) {
+    const rnd = mulberry32(seed);
+    const pick = a => a[Math.floor(rnd() * a.length)];
+    const shuffle = a => {
+      a = a.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    };
+    const maleCount = rnd() < 0.5 ? 12 : 13;
+    const femaleCount = 25 - maleCount;
+    const mNames = shuffle(MALE_NAMES);
+    const fNames = shuffle(FEMALE_NAMES);
+    const used = new Set();
 
-    { name: "Наталья",  top: "longButNotTooLong", hair: "ecdcbf", skin: S1, beard: "",         glasses: "prescription01", clothes: C_DARK,   bg: B4 },
-    { name: "Николай",  top: "shaggy",      hair: "c93305", skin: S2, beard: "",               glasses: "sunglasses",     clothes: C_GREEN,  bg: B1 },
-    { name: "Вера",     top: "frida",       hair: "4a312c", skin: S3, beard: "",               glasses: "sunglasses",     clothes: C_PURPLE, bg: B3 },
-    { name: "Роман",    top: "frizzle",     hair: "2c1b18", skin: S3, beard: "beardMedium",    glasses: "",               clothes: C_NAVY,   bg: B3 },
-    { name: "Светлана", top: "miaWallace",  hair: "c93305", skin: S2, beard: "",               glasses: "prescription02", clothes: C_DARK,   bg: B1 },
+    function make(name, male) {
+      let h;
+      for (let t = 0; t < 80; t++) {
+        h = {
+          name: name,
+          top: pick(male ? MALE_TOPS : FEMALE_TOPS),
+          hair: pick(male ? HAIRS : FEMALE_HAIRS),
+          skin: pick(SKINS),
+          beard: (male && rnd() < 0.5) ? pick(BEARDS) : "",
+          glasses: rnd() < 0.35 ? pick(GLASSES) : "",
+          clothes: pick(CLOTHES),
+          bg: pick(BGS)
+        };
+        const key = [h.top, h.hair, h.skin, h.beard, h.glasses].join("|");
+        if (!used.has(key)) { used.add(key); return h; }
+      }
+      return h;
+    }
 
-    { name: "Андрей",   top: "shavedSides", hair: "b58143", skin: S2, beard: "beardLight",     glasses: "wayfarers",      clothes: C_RED,    bg: B4 },
-    { name: "Анна",     top: "straight01",  hair: "b58143", skin: S1, beard: "",               glasses: "",               clothes: C_PURPLE, bg: B3 },
-    { name: "Ирина",    top: "curvy",       hair: "a55728", skin: S2, beard: "",               glasses: "wayfarers",      clothes: C_GREEN,  bg: B2 },
-    { name: "Виктор",   top: "theCaesarAndSidePart", hair: "d6b370", skin: S1, beard: "",     glasses: "prescription02", clothes: C_NAVY,   bg: B2 },
-    { name: "Иван",     top: "theCaesar",   hair: "ecdcbf", skin: S1, beard: "",               glasses: "round",          clothes: C_NAVY,   bg: B3 }
-  ];
+    const list = [];
+    for (let i = 0; i < maleCount; i++) list.push(make(mNames[i], true));
+    for (let i = 0; i < femaleCount; i++) list.push(make(fNames[i], false));
+    return shuffle(list);
+  }
 
   function avatarUrl(h) {
     const q = new URLSearchParams();
@@ -163,7 +199,10 @@
     return "https://api.dicebear.com/9.x/avataaars/svg?" + q.toString();
   }
 
-  // Состояние игры
+  // ---------- Состояние игры ----------
+  let heroes = [];          // текущие 25 героев
+  let currentSeed = null;   // число, по которому собрана доска
+  let isHost = null;        // я собираю доску (у меня меньше номер)
   let secret = null;        // мой загаданный герой
   let guessMode = false;    // режим угадывания
   let gameOver = false;
@@ -182,14 +221,38 @@
   const mineImg = document.getElementById("mineImg");
   const mineText = document.getElementById("mineText");
   const randBtn = document.getElementById("randBtn");
-  const cards = {};         // имя -> элемент карточки
+  let cards = {};           // имя -> элемент карточки
 
   function log(t) {
     logEl.innerHTML += "<div>" + t + "</div>";
     logEl.scrollTop = logEl.scrollHeight;
   }
   function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+  function randomSeed() { return Math.floor(Math.random() * 1000000000) + 1; }
 
+  // ---------- Доска ----------
+  function clearBoard() {
+    heroes = [];
+    cards = {};
+    currentSeed = null;
+    board.innerHTML = "";
+  }
+
+  function newBoard(seed) {
+    clearBoard();
+    currentSeed = seed;
+    heroes = generateHeroes(seed);
+    heroes.forEach(h => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = '<img src="' + avatarUrl(h) + '" alt="' + h.name + '"><span>' + h.name.toUpperCase() + '</span>';
+      card.onclick = () => onCard(card, h.name);
+      board.appendChild(card);
+      cards[h.name] = card;
+    });
+  }
+
+  // ---------- Интерфейс ----------
   function canActNow() {
     if (gameOver || !secret) return false;
     if (solo) return true;
@@ -199,7 +262,7 @@
   function updateMine() {
     if (secret) {
       const h = heroes.find(x => x.name === secret);
-      mineImg.src = avatarUrl(h);
+      if (h) mineImg.src = avatarUrl(h);
       mineImg.style.display = "block";
       mineText.textContent = "Твой герой: " + secret;
       randBtn.style.display = "none";
@@ -207,6 +270,7 @@
       mineImg.style.display = "none";
       mineText.textContent = "Нажми на карточку или выбери случайного";
       randBtn.style.display = "block";
+      randBtn.disabled = heroes.length === 0;
     }
   }
 
@@ -220,7 +284,9 @@
       guessBtn.textContent = "Я знаю, кто это!";
     }
     let text, mine = false;
-    if (!secret) {
+    if (heroes.length === 0) {
+      text = "Загружаем доску...";
+    } else if (!secret) {
       text = "Выбери своего героя";
     } else if (!solo && !oppChosen) {
       text = "Ждём, пока соперник выберет героя...";
@@ -245,15 +311,6 @@
     updateUI();
   }
 
-  heroes.forEach(h => {
-    const card = document.createElement("div");
-    card.className = "card";
-    card.innerHTML = '<img src="' + avatarUrl(h) + '" alt="' + h.name + '"><span>' + h.name.toUpperCase() + '</span>';
-    card.onclick = () => onCard(card, h.name);
-    board.appendChild(card);
-    cards[h.name] = card;
-  });
-
   // Выбор своего героя (вручную или случайно)
   function pickHero(name) {
     secret = name;
@@ -266,7 +323,7 @@
   }
 
   function randomHero() {
-    if (secret || gameOver) return;
+    if (secret || gameOver || heroes.length === 0) return;
     const h = heroes[Math.floor(Math.random() * heroes.length)];
     pickHero(h.name);
   }
@@ -294,12 +351,21 @@
     started = false;
     myTurn = false;
     answering = false;
-    document.querySelectorAll(".card").forEach(c => c.classList.remove("down", "secret"));
     guessBtn.textContent = "Я знаю, кто это!";
     document.getElementById("answers").style.display = "none";
     overEl.style.display = "none";
     logEl.innerHTML = "";
     log("Новая игра! Загадай героя.");
+    // Новая доска
+    if (solo) {
+      newBoard(randomSeed());
+    } else if (isHost) {
+      const s = randomSeed();
+      newBoard(s);
+      send({ type: "seed", seed: s });
+    } else {
+      clearBoard();   // ждём новую доску от соперника
+    }
     updateUI();
   }
 
@@ -353,14 +419,20 @@
     updateUI();
   }
 
-  // Напоминаем сопернику о себе: кто мы и выбрали ли героя
+  // Напоминаем сопернику о себе: кто мы, выбрали ли героя и по какому числу собрана доска
   function sync() {
     send({ type: "hello", uid: uid });
     if (secret) send({ type: "chosen" });
+    if (isHost && currentSeed !== null) send({ type: "seed", seed: currentSeed });
   }
 
   function connect() {
-    if (solo) { log("Тестовый режим: без соперника."); updateUI(); return; }
+    if (solo) {
+      newBoard(randomSeed());
+      log("Тестовый режим: без соперника.");
+      updateUI();
+      return;
+    }
     ws = new WebSocket("wss://" + server + "/ws?room=" + room + "&uid=" + uid);
     ws.onopen = () => log("Подключено, ждём соперника...");
     ws.onclose = () => log("Связь потеряна. Закрой окно и открой снова.");
@@ -371,10 +443,22 @@
         sync();
       }
       if (m.type === "hello") {
-        if (!started) {
-          // первым ходит тот, у кого меньше номер
-          iStart = Number(uid) < Number(m.uid);
-          maybeStart();
+        if (isHost === null) isHost = Number(uid) < Number(m.uid);
+        if (iStart === null) iStart = isHost;   // в первой партии ходит тот, у кого меньше номер
+        if (isHost && currentSeed === null) {
+          const s = randomSeed();
+          newBoard(s);
+          send({ type: "seed", seed: s });
+        }
+        maybeStart();
+        updateUI();
+      }
+      if (m.type === "seed") {
+        // Доску собирает только тот, у кого меньше номер; второй её получает
+        if (!isHost && !started && m.seed !== currentSeed) {
+          newBoard(m.seed);
+          secret = null;
+          updateUI();
         }
       }
       if (m.type === "chosen") {
