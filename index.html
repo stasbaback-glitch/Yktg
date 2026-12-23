@@ -80,13 +80,57 @@
   const p = new URLSearchParams(location.search);
   const room = p.get("room"), uid = p.get("uid"), server = p.get("server");
 
-  const names = ["Paul","Neil","Thomas","Peter","Lauren","Kate","Emma","Daniel",
-    "Richard","Anna","Max","Sofia","Oscar","Julia","Victor","Nina",
-    "Henry","Alice","George","Maria","Leo","Eva","Ivan","Olga"];
+  // Кожа: светлая, средняя, смуглая, тёмная
+  const S1 = "ffdbb4", S2 = "edb98a", S3 = "d08b5b", S4 = "ae5d29";
 
-  const bgColors = ["ffadad","ffd6a5","fdffb6","caffbf","9bf6ff","a0c4ff","bdb2ff","ffc6ff"];
-  const hairColors = ["2c1b18","c93305","f59797","b58143","ecdcbf","724133","a55728","e8e1e1"];
-  const clothesColors = ["ff488e","3c4f5c","65c9ff","ff5c5c","25557c","a7ffc4","ffafb9","ffffb1"];
+  // name, причёска, цвет волос, кожа, борода, очки, одежда, фон
+  const heroes = [
+    // мужчины
+    { name: "Алексей",  top: "shortFlat",   hair: "2c1b18", skin: S1, beard: "",             glasses: "",             clothes: "3c4f5c", bg: "ffd6a5" },
+    { name: "Дмитрий",  top: "shortCurly",  hair: "a55728", skin: S2, beard: "beardMedium",  glasses: "",             clothes: "ff5c5c", bg: "9bf6ff" },
+    { name: "Иван",     top: "theCaesar",   hair: "ecdcbf", skin: S1, beard: "",             glasses: "round",        clothes: "65c9ff", bg: "caffbf" },
+    { name: "Сергей",   top: "shortWaved",  hair: "724133", skin: S3, beard: "moustacheFancy", glasses: "",           clothes: "25557c", bg: "ffadad" },
+    { name: "Павел",    top: "shortRound",  hair: "e8e1e1", skin: S1, beard: "beardMajestic", glasses: "prescription01", clothes: "a7ffc4", bg: "bdb2ff" },
+    { name: "Николай",  top: "shaggy",      hair: "c93305", skin: S2, beard: "",             glasses: "sunglasses",   clothes: "ffffb1", bg: "a0c4ff" },
+    { name: "Максим",   top: "fro",         hair: "2c1b18", skin: S4, beard: "",             glasses: "",             clothes: "ff488e", bg: "fdffb6" },
+    { name: "Андрей",   top: "shavedSides", hair: "b58143", skin: S2, beard: "beardLight",   glasses: "wayfarers",    clothes: "3c4f5c", bg: "ffc6ff" },
+    { name: "Олег",     top: "sides",       hair: "4a312c", skin: S3, beard: "moustacheMagnum", glasses: "",          clothes: "ff5c5c", bg: "caffbf" },
+    { name: "Виктор",   top: "theCaesarAndSidePart", hair: "d6b370", skin: S1, beard: "", glasses: "prescription02", clothes: "25557c", bg: "ffd6a5" },
+    // женщины
+    { name: "Анна",     top: "straight01",  hair: "b58143", skin: S1, beard: "", glasses: "",              clothes: "ff488e", bg: "a0c4ff" },
+    { name: "Мария",    top: "bob",         hair: "2c1b18", skin: S2, beard: "", glasses: "round",         clothes: "65c9ff", bg: "ffadad" },
+    { name: "Ольга",    top: "bun",         hair: "c93305", skin: S1, beard: "", glasses: "",              clothes: "a7ffc4", bg: "fdffb6" },
+    { name: "Елена",    top: "curly",       hair: "724133", skin: S3, beard: "", glasses: "",              clothes: "ffafb9", bg: "9bf6ff" },
+    { name: "Наталья",  top: "longButNotTooLong", hair: "ecdcbf", skin: S1, beard: "", glasses: "prescription01", clothes: "3c4f5c", bg: "bdb2ff" },
+    { name: "Катя",     top: "straight02",  hair: "f59797", skin: S2, beard: "", glasses: "",              clothes: "ffffb1", bg: "caffbf" },
+    { name: "Юлия",     top: "bigHair",     hair: "2c1b18", skin: S4, beard: "", glasses: "",              clothes: "ff5c5c", bg: "ffc6ff" },
+    { name: "Ирина",    top: "curvy",       hair: "a55728", skin: S2, beard: "", glasses: "wayfarers",     clothes: "25557c", bg: "ffd6a5" },
+    { name: "Алиса",    top: "straightAndStrand", hair: "d6b370", skin: S1, beard: "", glasses: "",        clothes: "ff488e", bg: "9bf6ff" },
+    { name: "Вера",     top: "frida",       hair: "4a312c", skin: S3, beard: "", glasses: "sunglasses",    clothes: "65c9ff", bg: "fdffb6" }
+  ];
+
+  function avatarUrl(h) {
+    const q = new URLSearchParams();
+    q.set("seed", h.name);
+    q.set("top", h.top);
+    q.set("hairColor", h.hair);
+    q.set("skinColor", h.skin);
+    q.set("clothesColor", h.clothes);
+    q.set("backgroundColor", h.bg);
+    if (h.beard) {
+      q.set("facialHair", h.beard);
+      q.set("facialHairProbability", "100");
+    } else {
+      q.set("facialHairProbability", "0");
+    }
+    if (h.glasses) {
+      q.set("accessories", h.glasses);
+      q.set("accessoriesProbability", "100");
+    } else {
+      q.set("accessoriesProbability", "0");
+    }
+    return "https://api.dicebear.com/9.x/avataaars/svg?" + q.toString();
+  }
 
   let secret = null, guessMode = false, gameOver = false, ws = null;
   const board = document.getElementById("board");
@@ -100,15 +144,11 @@
   }
   function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 
-  names.forEach((name, i) => {
+  heroes.forEach(h => {
     const card = document.createElement("div");
     card.className = "card";
-    const bg = bgColors[i % 8];
-    const hair = hairColors[(i * 3 + Math.floor(i / 8)) % 8];
-    const clothes = clothesColors[(i * 5) % 8];
-    const url = "https://api.dicebear.com/9.x/avataaars/svg?seed=" + name + "&backgroundColor=" + bg + "&hairColor=" + hair + "&clothesColor=" + clothes;
-    card.innerHTML = '<img src="' + url + '" alt="' + name + '"><span>' + name.toUpperCase() + '</span>';
-    card.onclick = () => onCard(card, name);
+    card.innerHTML = '<img src="' + avatarUrl(h) + '" alt="' + h.name + '"><span>' + h.name.toUpperCase() + '</span>';
+    card.onclick = () => onCard(card, h.name);
     board.appendChild(card);
   });
 
