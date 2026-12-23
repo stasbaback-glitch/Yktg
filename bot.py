@@ -18,13 +18,19 @@ def run_web_server():
 
 bot = TeleBot(TOKEN)
 
+@bot.message_handler(commands=['start', 'help'])
+def send_welcome(message):
+    bot.reply_to(message, "Привет! Я загадал персонажа. Попробуй угадать его имя!")
+
 @bot.message_handler(func=lambda message: True)
-def handle_msg(message):
+def handle_guess(message):
     try:
-        if message.text.isdigit():
-            bot.reply_to(message, "Кажется, нужно выбрать номер.")
+        text = message.text.strip().lower()
+        if text.isdigit():
+            bot.reply_to(message, "Попробуй угадать имя, а не цифру!")
         else:
-            bot.reply_to(message, "Принято, записал!")
+            # Логика обработки догадки
+            bot.reply_to(message, f"Принято: «{message.text}». Давай дальше!")
     except Exception as e:
         print(f"Ошибка ответа: {e}")
 
