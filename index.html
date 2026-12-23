@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Угадай, кто?</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  body { margin: 0; background: #1d5a8a; font-family: sans-serif; }
+  body { margin: 0; background: #1d5a8a; font-family: sans-serif; color: #fff; }
+  #status { text-align: center; padding: 10px; font-weight: bold; background: #123f61; }
   #board {
     display: grid; grid-template-columns: repeat(4, 1fr);
     gap: 8px; padding: 10px; max-width: 480px; margin: 0 auto;
@@ -15,30 +17,142 @@
     text-align: center; cursor: pointer; padding: 4px 2px;
     transition: transform .3s, opacity .3s;
   }
+  .card.secret { border-color: gold; box-shadow: 0 0 8px gold; }
   .card img { width: 100%; display: block; }
   .card span {
     display: block; background: #1f6b4a; color: #fff;
     font-size: 12px; font-weight: bold; border-radius: 4px; padding: 2px;
   }
   .card.down { transform: rotateX(70deg); opacity: .25; }
+  #panel { max-width: 480px; margin: 0 auto; padding: 0 10px 20px; }
+  #log {
+    background: #0e2e47; border-radius: 8px; padding: 8px;
+    height: 120px; overflow-y: auto; font-size: 14px; margin-bottom: 8px;
+  }
+  .row { display: flex; gap: 6px; margin-bottom: 6px; }
+  input { flex: 1; padding: 10px; border-radius: 6px; border: 0; font-size: 16px; }
+  button {
+    padding: 10px 14px; border: 0; border-radius: 6px;
+    font-size: 16px; font-weight: bold; background: #e8452c; color: #fff;
+  }
+  button.green { background: #1f9b5a; }
+  button.gray { background: #556; }
+  #answers { display: none; }
 </style>
 </head>
 <body>
+<div id="status">Выбери своего героя: нажми на карточку</div>
 <div id="board"></div>
+<div id="panel">
+  <div id="log"></div>
+  <div class="row" id="answers">
+    <button class="green" onclick="answer('Да')">Да</button>
+    <button onclick="answer('Нет')">Нет</button>
+  </div>
+  <div class="row">
+    <input id="q" placeholder="Вопрос, на который можно ответить да или нет">
+    <button onclick="ask()">Спросить</button>
+  </div>
+  <div class="row">
+    <button class="gray" id="guessBtn" onclick="toggleGuess()">Я знаю, кто это!</button>
+  </div>
+</div>
 <script>
+  const tg = window.Telegram && Telegram.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
+
+  const p = new URLSearchParams(location.search);
+  const room = p.get("room"), uid = p.get("uid"), server = p.get("server");
+
   const names = ["Paul","Neil","Thomas","Peter","Lauren","Kate","Emma","Daniel",
     "Richard","Anna","Max","Sofia","Oscar","Julia","Victor","Nina",
     "Henry","Alice","George","Maria","Leo","Eva","Ivan","Olga"];
 
+  let secret = null, guessMode = false, ws = null;
   const board = document.getElementById("board");
+  const logEl = document.getElementById("log");
+  const statusEl = document.getElementById("status");
+
+  function log(t) {
+    logEl.innerHTML += "<div>" + t + "</div>";
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+  function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+
   names.forEach(name => {
     const card = document.createElement("div");
     card.className = "card";
     const url = "https://api.dicebear.com/9.x/avataaars/svg?seed=" + name;
     card.innerHTML = '<img src="' + url + '" alt="' + name + '"><span>' + name.toUpperCase() + '</span>';
-    card.onclick = () => card.classList.toggle("down");
+    card.onclick = () => onCard(card, name);
     board.appendChild(card);
   });
+
+  function onCard(card, name) {
+    if (!secret) {
+      secret = name;
+      card.classList.add("secret");
+      statusEl.textContent = "Твой герой: " + name + ". Задавай вопросы!";
+      log("Ты загадал: " + name);
+      return;
+    }
+    if (guessMode) {
+      if (confirm("Ты думаешь, это " + name + "?")) {
+        send({ type: "guess", name: name });
+        log("Ты назвал: " + name);
+        toggleGuess();
+      }
+      return;
+    }
+    card.classList.toggle("down");
+  }
+
+  function toggleGuess() {
+    if (!secret) { log("Сначала выбери своего героя."); return; }
+    guessMode = !guessMode;
+    document.getElementById("guessBtn").textContent =
+      guessMode ? "Отмена: нажми на героя" : "Я знаю, кто это!";
+  }
+
+  function ask() {
+    const input = document.getElementById("q");
+    const text = input.value.trim();
+    if (!text) return;
+    send({ type: "question", text: text });
+    log("Ты: " + text);
+    input.value = "";
+  }
+
+  function answer(text) {
+    send({ type: "answer", text: text });
+    log("Ты ответил: " + text);
+    document.getElementById("answers").style.display = "none";
+  }
+
+  function connect() {
+    if (!room || !server) { log("Тестовый режим: без соперника."); return; }
+    ws = new WebSocket("wss://" + server + "/ws?room=" + room + "&uid=" + uid);
+    ws.onopen = () => log("Подключено, ждём соперника...");
+    ws.onclose = () => log("Связь потеряна. Закрой окно и открой снова.");
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.type === "ready") log("Соперник на месте. Играйте!");
+      if (m.type === "question") {
+        log("Соперник: " + m.text);
+        document.getElementById("answers").style.display = "flex";
+      }
+      if (m.type === "answer") log("Соперник ответил: " + m.text);
+      if (m.type === "guess") {
+        const ok = m.name === secret;
+        send({ type: "result", correct: ok, secret: secret });
+        log(ok ? "Соперник угадал! Ты проиграл." : "Соперник ошибся: это не " + m.name);
+      }
+      if (m.type === "result") {
+        log(m.correct ? "Ты угадал! Победа!" : "Мимо. Его герой был не тот.");
+      }
+    };
+  }
+  connect();
 </script>
 </body>
 </html>
