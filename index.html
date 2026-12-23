@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Угадай, кто?</title>
+<style>
+  body { margin: 0; background: #1d5a8a; font-family: sans-serif; }
+  #board {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 8px; padding: 10px; max-width: 480px; margin: 0 auto;
+  }
+  .card {
+    background: #fff; border: 3px solid #2a6fdb; border-radius: 8px;
+    text-align: center; cursor: pointer; padding: 4px 2px;
+    transition: transform .3s, opacity .3s;
+  }
+  .card img { width: 100%; display: block; }
+  .card span {
+    display: block; background: #1f6b4a; color: #fff;
+    font-size: 12px; font-weight: bold; border-radius: 4px; padding: 2px;
+  }
+  .card.down { transform: rotateX(70deg); opacity: .25; }
+</style>
+</head>
+<body>
+<div id="board"></div>
+<script>
+  const names = ["Paul","Neil","Thomas","Peter","Lauren","Kate","Emma","Daniel",
+    "Richard","Anna","Max","Sofia","Oscar","Julia","Victor","Nina",
+    "Henry","Alice","George","Maria","Leo","Eva","Ivan","Olga"];
+
+  const board = document.getElementById("board");
+  names.forEach(name => {
+    const card = document.createElement("div");
+    card.className = "card";
+    const url = "https://api.dicebear.com/9.x/avataaars/svg?seed=" + name;
+    card.innerHTML = '<img src="' + url + '" alt="' + name + '"><span>' + name.toUpperCase() + '</span>';
+    card.onclick = () => card.classList.toggle("down");
+    board.appendChild(card);
+  });
+</script>
+</body>
+</html>
