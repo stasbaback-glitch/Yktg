@@ -1,4 +1,5 @@
 import asyncio, json, os, random, string
+from urllib.parse import quote
 from aiohttp import web, WSMsgType
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command, CommandObject
@@ -20,25 +21,36 @@ def game_button(code, uid):
         InlineKeyboardButton(text="Играть", web_app=WebAppInfo(url=url))
     ]])
 
+async def join_room(m: Message, code: str):
+    room = rooms.get(code)
+    if not room or len(room["players"]) >= 2 or m.from_user.id in room["players"]:
+        return await m.answer("Такой игры нет, или она уже занята.")
+    room["players"].append(m.from_user.id)
+    for uid in room["players"]:
+        await bot.send_message(uid, "Оба на месте! Жми кнопку.", reply_markup=game_button(code, uid))
+
 @dp.message(Command("start"))
-async def start(m: Message):
-    await m.answer("Привет! Напиши /play, чтобы создать игру, или /join КОД, чтобы войти.")
+async def start(m: Message, command: CommandObject):
+    arg = command.args or ""
+    if arg.startswith("join_"):
+        return await join_room(m, arg[5:].upper())
+    await m.answer("Привет! Напиши /play, чтобы создать игру.")
 
 @dp.message(Command("play"))
 async def play(m: Message):
     code = "".join(random.choices(string.ascii_uppercase, k=4))
     rooms[code] = {"players": [m.from_user.id], "sockets": {}}
-    await m.answer(f"Комната {code}. Пусть друг напишет: /join {code}")
+    me = await bot.get_me()
+    link = f"https://t.me/{me.username}?start=join_{code}"
+    share = "https://t.me/share/url?url=" + quote(link) + "&text=" + quote("Сыграем в Угадай, кто?")
+    kb = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="Позвать друга", url=share)
+    ]])
+    await m.answer("Игра создана! Отправь другу ссылку:\n" + link, reply_markup=kb)
 
 @dp.message(Command("join"))
 async def join(m: Message, command: CommandObject):
-    code = (command.args or "").strip().upper()
-    room = rooms.get(code)
-    if not room or len(room["players"]) >= 2 or m.from_user.id in room["players"]:
-        return await m.answer("Такой комнаты нет, или она занята.")
-    room["players"].append(m.from_user.id)
-    for uid in room["players"]:
-        await bot.send_message(uid, "Оба на месте! Жми кнопку.", reply_markup=game_button(code, uid))
+    await join_room(m, (command.args or "").strip().upper())
 
 async def ws_handler(request):
     ws = web.WebSocketResponse()
