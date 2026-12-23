@@ -6,7 +6,7 @@ import random
 
 
 # Инициализация бота с использованием вашего токена
-TOKEN = '9021371804:AAHzcOm3GzkCTi7w4ZQYN6LxHZYQjNibbFA'
+TOKEN = '9021371804:AAErOYLPO9iwe9bqvPGunBGKzO-DqKguY8w'
 bot = telebot.TeleBot(TOKEN)
 
 # Словарь для хранения загаданных персонажей для каждого пользователя
