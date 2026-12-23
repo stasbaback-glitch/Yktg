@@ -94,29 +94,37 @@
   const C_RED = "b3261e", C_GREEN = "1b7a4b", C_NAVY = "25557c",
         C_PURPLE = "6a3fa0", C_DARK = "262e33", C_ORANGE = "d35400";
 
+  // 25 героев в перемешанном порядке: 13 мужчин и 12 женщин
   const heroes = [
-    // мужчины
     { name: "Алексей",  top: "shortFlat",   hair: "2c1b18", skin: S1, beard: "",               glasses: "",               clothes: C_RED,    bg: B1 },
-    { name: "Дмитрий",  top: "shortCurly",  hair: "a55728", skin: S2, beard: "beardMedium",    glasses: "",               clothes: C_GREEN,  bg: B2 },
-    { name: "Иван",     top: "theCaesar",   hair: "ecdcbf", skin: S1, beard: "",               glasses: "round",          clothes: C_NAVY,   bg: B3 },
-    { name: "Сергей",   top: "shortWaved",  hair: "724133", skin: S3, beard: "moustacheFancy", glasses: "",               clothes: C_PURPLE, bg: B4 },
+    { name: "Мария",    top: "bob",         hair: "2c1b18", skin: S2, beard: "",               glasses: "round",          clothes: C_RED,    bg: B4 },
     { name: "Павел",    top: "shortRound",  hair: "e8e1e1", skin: S1, beard: "beardMajestic",  glasses: "prescription01", clothes: C_DARK,   bg: B2 },
-    { name: "Николай",  top: "shaggy",      hair: "c93305", skin: S2, beard: "",               glasses: "sunglasses",     clothes: C_GREEN,  bg: B1 },
+    { name: "Артём",    top: "shaggyMullet", hair: "724133", skin: S1, beard: "",              glasses: "round",          clothes: C_ORANGE, bg: B2 },
+    { name: "Катя",     top: "straight02",  hair: "f59797", skin: S2, beard: "",               glasses: "",               clothes: C_NAVY,   bg: B3 },
+
+    { name: "Ольга",    top: "bun",         hair: "c93305", skin: S1, beard: "",               glasses: "",               clothes: C_NAVY,   bg: B2 },
+    { name: "Юлия",     top: "bigHair",     hair: "2c1b18", skin: S4, beard: "",               glasses: "",               clothes: C_ORANGE, bg: B1 },
+    { name: "Сергей",   top: "shortWaved",  hair: "724133", skin: S3, beard: "moustacheFancy", glasses: "",               clothes: C_PURPLE, bg: B4 },
+    { name: "Борис",    top: "dreads01",    hair: "4a312c", skin: S4, beard: "",               glasses: "wayfarers",      clothes: C_GREEN,  bg: B4 },
+    { name: "Елена",    top: "curly",       hair: "724133", skin: S3, beard: "",               glasses: "",               clothes: C_GREEN,  bg: B1 },
+
     { name: "Максим",   top: "fro",         hair: "2c1b18", skin: S4, beard: "",               glasses: "",               clothes: C_ORANGE, bg: B3 },
-    { name: "Андрей",   top: "shavedSides", hair: "b58143", skin: S2, beard: "beardLight",     glasses: "wayfarers",      clothes: C_RED,    bg: B4 },
+    { name: "Алиса",    top: "straightAndStrand", hair: "d6b370", skin: S1, beard: "",         glasses: "",               clothes: C_RED,    bg: B4 },
     { name: "Олег",     top: "sides",       hair: "4a312c", skin: S3, beard: "moustacheMagnum", glasses: "",              clothes: C_PURPLE, bg: B1 },
-    { name: "Виктор",   top: "theCaesarAndSidePart", hair: "d6b370", skin: S1, beard: "",   glasses: "prescription02", clothes: C_NAVY,   bg: B2 },
-    // женщины
-    { name: "Анна",     top: "straight01",  hair: "b58143", skin: S1, beard: "", glasses: "",               clothes: C_PURPLE, bg: B3 },
-    { name: "Мария",    top: "bob",         hair: "2c1b18", skin: S2, beard: "", glasses: "round",          clothes: C_RED,    bg: B4 },
-    { name: "Ольга",    top: "bun",         hair: "c93305", skin: S1, beard: "", glasses: "",               clothes: C_NAVY,   bg: B2 },
-    { name: "Елена",    top: "curly",       hair: "724133", skin: S3, beard: "", glasses: "",               clothes: C_GREEN,  bg: B1 },
-    { name: "Наталья",  top: "longButNotTooLong", hair: "ecdcbf", skin: S1, beard: "", glasses: "prescription01", clothes: C_DARK, bg: B4 },
-    { name: "Катя",     top: "straight02",  hair: "f59797", skin: S2, beard: "", glasses: "",               clothes: C_NAVY,   bg: B3 },
-    { name: "Юлия",     top: "bigHair",     hair: "2c1b18", skin: S4, beard: "", glasses: "",               clothes: C_ORANGE, bg: B1 },
-    { name: "Ирина",    top: "curvy",       hair: "a55728", skin: S2, beard: "", glasses: "wayfarers",      clothes: C_GREEN,  bg: B2 },
-    { name: "Алиса",    top: "straightAndStrand", hair: "d6b370", skin: S1, beard: "", glasses: "",         clothes: C_RED,    bg: B4 },
-    { name: "Вера",     top: "frida",       hair: "4a312c", skin: S3, beard: "", glasses: "sunglasses",     clothes: C_PURPLE, bg: B3 }
+    { name: "Таня",     top: "dreads02",    hair: "2c1b18", skin: S4, beard: "",               glasses: "",               clothes: C_RED,    bg: B2 },
+    { name: "Дмитрий",  top: "shortCurly",  hair: "a55728", skin: S2, beard: "beardMedium",    glasses: "",               clothes: C_GREEN,  bg: B2 },
+
+    { name: "Наталья",  top: "longButNotTooLong", hair: "ecdcbf", skin: S1, beard: "",         glasses: "prescription01", clothes: C_DARK,   bg: B4 },
+    { name: "Николай",  top: "shaggy",      hair: "c93305", skin: S2, beard: "",               glasses: "sunglasses",     clothes: C_GREEN,  bg: B1 },
+    { name: "Вера",     top: "frida",       hair: "4a312c", skin: S3, beard: "",               glasses: "sunglasses",     clothes: C_PURPLE, bg: B3 },
+    { name: "Роман",    top: "frizzle",     hair: "2c1b18", skin: S3, beard: "beardMedium",    glasses: "",               clothes: C_NAVY,   bg: B3 },
+    { name: "Светлана", top: "miaWallace",  hair: "c93305", skin: S2, beard: "",               glasses: "prescription02", clothes: C_DARK,   bg: B1 },
+
+    { name: "Андрей",   top: "shavedSides", hair: "b58143", skin: S2, beard: "beardLight",     glasses: "wayfarers",      clothes: C_RED,    bg: B4 },
+    { name: "Анна",     top: "straight01",  hair: "b58143", skin: S1, beard: "",               glasses: "",               clothes: C_PURPLE, bg: B3 },
+    { name: "Ирина",    top: "curvy",       hair: "a55728", skin: S2, beard: "",               glasses: "wayfarers",      clothes: C_GREEN,  bg: B2 },
+    { name: "Виктор",   top: "theCaesarAndSidePart", hair: "d6b370", skin: S1, beard: "",     glasses: "prescription02", clothes: C_NAVY,   bg: B2 },
+    { name: "Иван",     top: "theCaesar",   hair: "ecdcbf", skin: S1, beard: "",               glasses: "round",          clothes: C_NAVY,   bg: B3 }
   ];
 
   function avatarUrl(h) {
