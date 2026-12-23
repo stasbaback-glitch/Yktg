@@ -2,7 +2,7 @@ import os
 import telebot
 import time
 
-token = '9021371804:AAEr0YLP09iwe9bqvPGunBGkz0-DqKguY8w'
+token = '9021371804:AAErOYLPO9iwe9bqvPGunBGKzO-DqKguY8w'
 
 bot = telebot.TeleBot(token)
 
