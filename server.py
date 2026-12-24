@@ -1,52 +1,99 @@
 import asyncio, json, os, random, string
 from urllib.parse import quote
 from aiohttp import web, WSMsgType
-from aiogram import Bot, Dispatcher
+from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandObject
-from aiogram.types import Message, WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.types import (
+    Message, CallbackQuery, WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton,
+    ReplyKeyboardMarkup, KeyboardButton,
+)
 
 TOKEN = os.environ["BOT_TOKEN"]
 PAGE_URL = "https://stasbaback-glitch.github.io/Yktg/"
 SERVER_HOST = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "localhost")
 PORT = int(os.environ.get("PORT", 8080))
 
+# Все игры тут. Новая игра: добавь строку и положи страницу в репозиторий.
+GAMES = {
+    "who": {"title": "Угадай, кто?", "page": "index.html"},
+    "croc": {"title": "Крокодил", "page": "crocodile.html"},
+}
+
 bot = Bot(TOKEN)
 dp = Dispatcher()
 
 rooms = {}
 
-def game_button(code, uid):
-    url = f"{PAGE_URL}?room={code}&uid={uid}&server={SERVER_HOST}"
+menu = ReplyKeyboardMarkup(
+    keyboard=[[KeyboardButton(text="Играть")]],
+    resize_keyboard=True,
+    is_persistent=True,
+)
+
+def games_menu():
+    rows = [
+        [InlineKeyboardButton(text=g["title"], callback_data=f"new:{key}")]
+        for key, g in GAMES.items()
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+def game_button(code, uid, game):
+    page = GAMES[game]["page"]
+    url = f"{PAGE_URL}{page}?room={code}&uid={uid}&server={SERVER_HOST}"
     return InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="Играть", web_app=WebAppInfo(url=url))
     ]])
 
+async def show_menu(m: Message):
+    await m.answer("Во что играем?", reply_markup=games_menu())
+
+async def create_game(user_id: int, m: Message, game: str):
+    code = "".join(random.choices(string.ascii_uppercase, k=4))
+    rooms[code] = {"game": game, "players": [user_id], "sockets": {}}
+    me = await bot.get_me()
+    title = GAMES[game]["title"]
+    link = f"https://t.me/{me.username}?start=join_{code}"
+    share = "https://t.me/share/url?url=" + quote(link) + "&text=" + quote(f"Сыграем в «{title}»?")
+    kb = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="Позвать друга", url=share)
+    ]])
+    await m.answer(f"Игра «{title}» создана! Отправь другу ссылку:\n" + link, reply_markup=kb)
+
 async def join_room(m: Message, code: str):
     room = rooms.get(code)
     if not room or len(room["players"]) >= 2 or m.from_user.id in room["players"]:
-        return await m.answer("Такой игры нет, или она уже занята.")
+        return await m.answer("Такой игры нет, или она уже занята.", reply_markup=menu)
     room["players"].append(m.from_user.id)
+    await m.answer("Заходим в игру!", reply_markup=menu)
+    title = GAMES[room["game"]]["title"]
     for uid in room["players"]:
-        await bot.send_message(uid, "Оба на месте! Жми кнопку.", reply_markup=game_button(code, uid))
+        await bot.send_message(
+            uid, f"Оба на месте! «{title}». Жми кнопку.",
+            reply_markup=game_button(code, uid, room["game"]),
+        )
 
 @dp.message(Command("start"))
 async def start(m: Message, command: CommandObject):
     arg = command.args or ""
     if arg.startswith("join_"):
         return await join_room(m, arg[5:].upper())
-    await m.answer("Привет! Напиши /play, чтобы создать игру.")
+    await m.answer("Привет! Жми «Играть» внизу.", reply_markup=menu)
 
 @dp.message(Command("play"))
 async def play(m: Message):
-    code = "".join(random.choices(string.ascii_uppercase, k=4))
-    rooms[code] = {"players": [m.from_user.id], "sockets": {}}
-    me = await bot.get_me()
-    link = f"https://t.me/{me.username}?start=join_{code}"
-    share = "https://t.me/share/url?url=" + quote(link) + "&text=" + quote("Сыграем в Угадай, кто?")
-    kb = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="Позвать друга", url=share)
-    ]])
-    await m.answer("Игра создана! Отправь другу ссылку:\n" + link, reply_markup=kb)
+    await show_menu(m)
+
+@dp.message(F.text == "Играть")
+async def play_button(m: Message):
+    await show_menu(m)
+
+@dp.callback_query(F.data.startswith("new:"))
+async def new_game(call: CallbackQuery):
+    key = call.data.split(":", 1)[1]
+    await call.answer()
+    if key not in GAMES:
+        return
+    await create_game(call.from_user.id, call.message, key)
 
 @dp.message(Command("join"))
 async def join(m: Message, command: CommandObject):
