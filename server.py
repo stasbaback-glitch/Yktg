@@ -17,6 +17,7 @@ PORT = int(os.environ.get("PORT", 8080))
 GAMES = {
     "who": {"title": "Угадай, кто?", "page": "index.html"},
     "croc": {"title": "Крокодил", "page": "crocodile.html"},
+    "ttt": {"title": "Крестики-нолики", "page": "tictactoe.html"},
 }
 
 bot = Bot(TOKEN)
