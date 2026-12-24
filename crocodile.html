@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Крокодил</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  body { margin: 0; background: #c9a165; font-family: sans-serif; color: #fff; text-align: center; }
+  #status { padding: 10px; font-weight: bold; font-size: 16px; background: #5b3a14; }
+  #status.my { background: #1f9b5a; }
+  #croc { max-width: 420px; margin: 20px auto; padding: 0 12px; }
+  #head {
+    background: #3e9b3e; border-radius: 70px 70px 20px 20px;
+    padding: 20px 12px 8px; box-shadow: 0 6px 0 #2f7a2f;
+  }
+  .eyes { display: flex; justify-content: space-around; margin-bottom: 10px; }
+  .eye { width: 60px; height: 60px; border-radius: 50%; background: #fff; position: relative; }
+  .eye i {
+    position: absolute; width: 26px; height: 26px; border-radius: 50%;
+    background: #5b3fd0; top: 18px; left: 17px; transition: background .3s;
+  }
+  #head.snap .eye i { background: #d00; }
+  #mouth {
+    background: #b3261e; border-radius: 10px 10px 44px 44px;
+    padding: 18px 12px 26px; display: grid;
+    grid-template-columns: repeat(5, 1fr); gap: 10px;
+    border-bottom: 12px solid #2f7a2f;
+  }
+  #mouth.wait { opacity: .65; }
+  .tooth {
+    aspect-ratio: 3 / 4; background: #f6f6f6; border: 0; padding: 0;
+    border-radius: 50% 50% 14px 14px / 70% 70% 14px 14px;
+    box-shadow: inset 0 -8px 0 #d0d0d0;
+    transition: transform .2s, opacity .2s;
+  }
+  .tooth.down { transform: translateY(16px) scale(.7); opacity: .2; pointer-events: none; }
+  #info { margin-top: 14px; font-size: 14px; color: #3b2a10; }
+  #over {
+    display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(40, 20, 5, .93); z-index: 10;
+    flex-direction: column; align-items: center; justify-content: center; padding: 20px;
+  }
+  #over h1 { font-size: 34px; margin: 0 0 12px; }
+  #over p { font-size: 18px; margin: 0 0 24px; }
+  #over button {
+    font-size: 20px; padding: 14px 24px; border: 0; border-radius: 8px;
+    font-weight: bold; background: #1f9b5a; color: #fff;
+  }
+</style>
+</head>
+<body>
+<div id="status">Подключаемся...</div>
+<div id="croc">
+  <div id="head">
+    <div class="eyes"><div class="eye"><i></i></div><div class="eye"><i></i></div></div>
+    <div id="mouth" class="wait"></div>
+  </div>
+  <div id="info">Нажимай на зубы по очереди. Один зуб больной: кто на него нажмёт, того укусят.</div>
+</div>
+
+<div id="over">
+  <h1>ХРЯСЬ!</h1>
+  <p id="overText"></p>
+  <button onclick="requestAgain()">Играть ещё раз</button>
+</div>
+
+<script>
+  const tg = window.Telegram && Telegram.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
+
+  const p = new URLSearchParams(location.search);
+  const room = p.get("room"), uid = p.get("uid"), server = p.get("server");
+  const solo = !room || !server;
+
+  const TEETH = 10;   // сколько зубов
+
+  let ws = null;
+  let isHost = null;      // у кого меньше номер, тот хозяин: он решает, какой зуб больной
+  let round = 0;
+  let bad = null;
+  let myTurn = false;
+  let started = false;
+  let over = false;
+  const teeth = [];
+
+  const mouth = document.getElementById("mouth");
+  const statusEl = document.getElementById("status");
+  const overEl = document.getElementById("over");
+
+  function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+  function canAct() { return started && myTurn && !over; }
+
+  function updateUI() {
+    let text, mine = false;
+    if (!started) text = "Готовим игру...";
+    else if (over) text = "Игра окончена";
+    else if (myTurn) { text = "Твой ход: нажми на зуб"; mine = true; }
+    else text = "Ход соперника...";
+    statusEl.textContent = text;
+    statusEl.className = mine ? "my" : "";
+    mouth.className = (canAct() || solo && !over) ? "" : "wait";
+  }
+
+  function buildTeeth() {
+    mouth.innerHTML = "";
+    teeth.length = 0;
+    for (let i = 0; i < TEETH; i++) {
+      const t = document.createElement("button");
+      t.className = "tooth";
+      t.onclick = () => press(i);
+      mouth.appendChild(t);
+      teeth.push(t);
+    }
+  }
+
+  function startRound(r, badIndex, firstMine, isStarted) {
+    round = r;
+    bad = badIndex;
+    over = false;
+    myTurn = firstMine;
+    started = isStarted;
+    document.getElementById("head").classList.remove("snap");
+    overEl.style.display = "none";
+    buildTeeth();
+    updateUI();
+  }
+
+  function press(i) {
+    if (solo ? over : !canAct()) return;
+    apply(i, true);
+    send({ type: "press", i: i });
+  }
+
+  function apply(i, mine) {
+    teeth[i].classList.add("down");
+    if (i === bad) {
+      over = true;
+      document.getElementById("head").classList.add("snap");
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("error");
+      document.getElementById("overText").textContent =
+        mine ? "Ты нажал на больной зуб. Ты проиграл." : "Соперник нажал на больной зуб. Ты победил!";
+      overEl.style.display = "flex";
+    } else if (!solo) {
+      myTurn = !mine;
+    }
+    updateUI();
+  }
+
+  // Новый раунд делает только хозяин
+  function hostNewRound() {
+    const r = round + 1;
+    const b = Math.floor(Math.random() * TEETH);
+    const hostFirst = (r % 2 === 1);   // кто ходит первым, меняется каждый раунд
+    startRound(r, b, hostFirst, solo);
+    if (!solo) {
+      started = false;   // ждём, пока соперник получит раунд
+      myTurn = hostFirst;
+      updateUI();
+      send({ type: "seed", r: r, bad: b, hostFirst: hostFirst });
+    }
+  }
+
+  function requestAgain() {
+    if (solo || isHost) hostNewRound();
+    else send({ type: "again_req" });
+  }
+
+  function connect() {
+    if (solo) { hostNewRound(); return; }
+    ws = new WebSocket("wss://" + server + "/ws?room=" + room + "&uid=" + uid);
+    ws.onopen = () => send({ type: "hello", uid: uid });
+    ws.onclose = () => { statusEl.textContent = "Связь потеряна. Закрой окно и открой снова."; };
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.type === "ready") send({ type: "hello", uid: uid });
+      if (m.type === "hello") {
+        if (isHost === null) isHost = Number(uid) < Number(m.uid);
+        if (isHost) {
+          if (round === 0) hostNewRound();
+          else if (!started) send({ type: "seed", r: round, bad: bad, hostFirst: myTurn });
+        }
+      }
+      if (m.type === "seed" && !isHost) {
+        if (m.r !== round) startRound(m.r, m.bad, !m.hostFirst, true);
+        send({ type: "ack", r: m.r });
+      }
+      if (m.type === "ack" && isHost && m.r === round) {
+        started = true;
+        updateUI();
+      }
+      if (m.type === "press" && started && !over) apply(m.i, false);
+      if (m.type === "again_req" && isHost) hostNewRound();
+    };
+  }
+  connect();
+
+  // Пока раунд не начался, повторяем сообщения, чтобы ничего не потерялось
+  setInterval(() => {
+    if (solo || started) return;
+    if (isHost === null || !isHost) send({ type: "hello", uid: uid });
+    if (isHost && round > 0) send({ type: "seed", r: round, bad: bad, hostFirst: myTurn });
+  }, 3000);
+</script>
+</body>
+</html>
