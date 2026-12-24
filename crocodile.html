@@ -7,20 +7,73 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   body {
-    margin: 0; font-family: sans-serif; color: #fff; text-align: center; min-height: 100vh;
-    background: repeating-linear-gradient(90deg, #d9a85f 0, #d9a85f 70px, #c9954d 70px, #c9954d 74px);
+    margin: 0; min-height: 100vh; font-family: sans-serif; color: #fff; text-align: center;
+    background: #c9a165;
+    background-image:
+      linear-gradient(180deg, rgba(0,0,0,.18), rgba(0,0,0,0) 30%, rgba(0,0,0,.2)),
+      repeating-linear-gradient(90deg, #cfa86b 0, #cfa86b 70px, #bd9558 70px, #bd9558 74px);
+    padding-bottom: 80px; box-sizing: border-box;
   }
   #status { padding: 10px; font-weight: bold; font-size: 16px; background: #5b3a14; }
   #status.my { background: #1f9b5a; }
-  svg { width: 100%; max-width: 420px; display: block; margin: 6px auto; touch-action: manipulation; }
-  .tooth { cursor: pointer; transition: opacity .2s; }
-  .tooth path { fill: #f6f6f6; stroke: #b9b9b9; stroke-width: 2; }
-  .tooth.down { opacity: .12; pointer-events: none; }
-  #teeth.wait { opacity: .7; }
-  #upper { transition: transform .25s ease-in; }
-  .pupil { fill: #5b3fd0; transition: fill .3s; }
-  svg.snap .pupil { fill: #e00; }
-  #info { margin: 6px 12px; font-size: 14px; color: #3b2a10; }
+  #stage { position: relative; width: 360px; height: 440px; margin: 16px auto; }
+  #shadow {
+    position: absolute; left: 20px; top: 400px; width: 320px; height: 30px;
+    background: rgba(0,0,0,.28); border-radius: 50%; filter: blur(6px);
+  }
+  #lower {
+    position: absolute; left: 10px; top: 150px; width: 340px; height: 280px;
+    box-sizing: border-box; border: 10px solid #4aa84a;
+    background: radial-gradient(ellipse at 50% 30%, #c0332a, #7d1812 80%);
+    border-radius: 40px 40px 140px 140px; box-shadow: 0 8px 0 #2f7a2f, inset 0 10px 30px rgba(0,0,0,.35);
+  }
+  #lower.wait { opacity: .75; }
+  .tooth {
+    position: absolute; width: 38px; height: 50px; border: 0; padding: 0;
+    background: linear-gradient(160deg, #ffffff, #dcdcdc);
+    border-radius: 50% 50% 12px 12px / 80% 80% 12px 12px;
+    box-shadow: inset -4px -6px 0 #bfbfbf, 0 3px 4px rgba(0,0,0,.35);
+    transition: transform .2s, opacity .2s;
+  }
+  .tooth:active { transform: translateY(6px); }
+  .tooth.down { transform: translateY(14px) scale(.7); opacity: .2; pointer-events: none; }
+  #upper { position: absolute; left: 0; top: 0; width: 360px; height: 200px; z-index: 2; transition: transform .12s ease-in; }
+  #upper.snap { transform: translateY(100px); }
+  #stage.shake { animation: shake .4s; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); } 20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(6px); }
+  }
+  #dome {
+    position: absolute; left: 0; top: 0; width: 360px; height: 175px;
+    background: radial-gradient(ellipse at 40% 25%, #7ad37a, #3e9b3e 70%);
+    border-radius: 160px 160px 30px 30px; box-shadow: inset 0 -12px 0 #2f7a2f, 0 4px 0 #276427;
+  }
+  .bump { position: absolute; top: 14px; width: 18px; height: 10px; background: #2f7a2f; border-radius: 50%; opacity: .5; }
+  .eye { position: absolute; top: 44px; width: 80px; height: 66px; background: #fff; border-radius: 50%; box-shadow: inset 0 -6px 0 #e3e3e3; }
+  .eye i {
+    position: absolute; left: 26px; top: 20px; width: 30px; height: 30px; border-radius: 50%;
+    background: #5b3fd0; transition: background .2s;
+  }
+  .eye i::after { content: ""; position: absolute; left: 7px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
+  #upper.snap .eye i { background: #e00; }
+  .brow { position: absolute; top: 32px; width: 92px; height: 14px; background: #2f7a2f; border-radius: 8px; }
+  .nostril { position: absolute; top: 126px; width: 40px; height: 22px; background: #174417; border-radius: 50%; }
+  #gum { position: absolute; left: 20px; top: 165px; width: 320px; height: 30px; background: #b3261e; border-radius: 0 0 20px 20px; }
+  .ut {
+    position: absolute; top: 172px; width: 0; height: 0;
+    border-left: 17px solid transparent; border-right: 17px solid transparent; border-top: 26px solid #f4f4f4;
+  }
+  #info { font-size: 14px; color: #3b2a10; padding: 0 16px; }
+  #score {
+    position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 10px;
+    padding: 10px 12px 14px; background: rgba(40,22,5,.92); box-sizing: border-box;
+  }
+  .sb { flex: 1; max-width: 120px; padding: 6px 4px; border-radius: 12px; background: rgba(255,255,255,.1); }
+  .sb b { display: block; font-size: 26px; }
+  .sb small { font-size: 12px; opacity: .85; }
+  #s_me { background: rgba(31,155,90,.4); }
+  #s_opp { background: rgba(232,69,44,.4); }
   #over {
     display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
     background: rgba(40, 20, 5, .93); z-index: 10;
@@ -29,50 +82,37 @@
   #over h1 { font-size: 34px; margin: 0 0 12px; }
   #over p { font-size: 18px; margin: 0 0 24px; }
   #over button {
-    font-size: 20px; padding: 14px 24px; border: 0; border-radius: 8px;
-    font-weight: bold; background: #1f9b5a; color: #fff;
+    font-size: 20px; padding: 14px 26px; border: 0; border-radius: 30px;
+    font-weight: bold; background: #1f9b5a; color: #fff; box-shadow: 0 5px 0 #146b3d;
   }
 </style>
 </head>
 <body>
 <div id="status">Подключаемся...</div>
-
-<svg id="svg" viewBox="0 -20 360 430">
-  <!-- лапы -->
-  <ellipse cx="22" cy="255" rx="26" ry="30" fill="#2f7a2f"/>
-  <ellipse cx="338" cy="255" rx="26" ry="30" fill="#2f7a2f"/>
-  <ellipse cx="14" cy="285" rx="14" ry="12" fill="#8b6a35"/>
-  <ellipse cx="346" cy="285" rx="14" ry="12" fill="#8b6a35"/>
-  <!-- нижняя челюсть -->
-  <path d="M22 200 Q12 395 180 400 Q348 395 338 200 Z" fill="#3e9b3e" stroke="#2f7a2f" stroke-width="4"/>
-  <path d="M42 205 Q34 380 180 385 Q326 380 318 205 Z" fill="#a52a2a"/>
-  <ellipse cx="180" cy="290" rx="62" ry="48" fill="#8e1f1f"/>
-  <!-- нижние зубы, ставятся кодом -->
-  <g id="teeth"></g>
-  <!-- верхняя часть головы -->
-  <g id="upper" style="transform: translateY(-25px)">
-    <path d="M25 170 Q20 35 180 35 Q340 35 335 170 Q335 205 300 210 Q180 255 60 210 Q25 205 25 170 Z"
-          fill="#4cb04c" stroke="#2f7a2f" stroke-width="4"/>
-    <path d="M60 210 Q180 255 300 210 Q180 238 60 210 Z" fill="#b3261e"/>
-    <!-- верхние зубы -->
-    <path d="M60 209 L90 214 L75 238 Z" fill="#fff" stroke="#ccc" stroke-width="2"/>
-    <path d="M112 221 L142 226 L127 250 Z" fill="#fff" stroke="#ccc" stroke-width="2"/>
-    <path d="M165 227 L195 227 L180 251 Z" fill="#fff" stroke="#ccc" stroke-width="2"/>
-    <path d="M218 226 L248 221 L233 250 Z" fill="#fff" stroke="#ccc" stroke-width="2"/>
-    <path d="M270 214 L300 209 L285 238 Z" fill="#fff" stroke="#ccc" stroke-width="2"/>
-    <!-- глаза -->
-    <circle cx="100" cy="100" r="25" fill="#fff"/>
-    <circle cx="260" cy="100" r="25" fill="#fff"/>
-    <circle class="pupil" cx="104" cy="106" r="12"/>
-    <circle class="pupil" cx="256" cy="106" r="12"/>
-    <path d="M68 66 L128 88" stroke="#2f7a2f" stroke-width="10" stroke-linecap="round"/>
-    <path d="M292 66 L232 88" stroke="#2f7a2f" stroke-width="10" stroke-linecap="round"/>
-    <!-- ноздри -->
-    <ellipse cx="140" cy="155" rx="14" ry="9" fill="#1d4d1d"/>
-    <ellipse cx="220" cy="155" rx="14" ry="9" fill="#1d4d1d"/>
-  </g>
-</svg>
+<div id="stage">
+  <div id="shadow"></div>
+  <div id="lower" class="wait"></div>
+  <div id="upper">
+    <div id="dome">
+      <div class="bump" style="left:120px"></div>
+      <div class="bump" style="left:170px; top:8px"></div>
+      <div class="bump" style="left:220px"></div>
+      <div class="brow" style="left:46px; transform: rotate(10deg)"></div>
+      <div class="brow" style="left:222px; transform: rotate(-10deg)"></div>
+      <div class="eye" style="left:50px"><i></i></div>
+      <div class="eye" style="left:230px"><i></i></div>
+      <div class="nostril" style="left:110px"></div>
+      <div class="nostril" style="left:210px"></div>
+    </div>
+    <div id="gum"></div>
+  </div>
+</div>
 <div id="info">Нажимай на зубы по очереди. Один зуб больной: кто на него нажмёт, того укусят.</div>
+
+<div id="score">
+  <div class="sb" id="s_me"><b id="n_me">0</b><small>Ты победил</small></div>
+  <div class="sb" id="s_opp"><b id="n_opp">0</b><small>Соперник победил</small></div>
+</div>
 
 <div id="over">
   <h1>ХРЯСЬ!</h1>
@@ -88,11 +128,21 @@
   const room = p.get("room"), uid = p.get("uid"), server = p.get("server");
   const solo = !room || !server;
 
-  const TEETH = 14;   // сколько зубов в пасти
-  const NS = "http://www.w3.org/2000/svg";
+  const TEETH = 14;
+
+  // Счёт хранится по комнате
+  const SKEY = "score_croc_" + (room || "solo");
+  let score = { me: 0, opp: 0 };
+  try { score = JSON.parse(localStorage.getItem(SKEY)) || score; } catch (e) {}
+  function saveScore() { try { localStorage.setItem(SKEY, JSON.stringify(score)); } catch (e) {} }
+  function renderScore() {
+    document.getElementById("n_me").textContent = score.me;
+    document.getElementById("n_opp").textContent = score.opp;
+    if (solo) document.getElementById("score").style.display = "none";
+  }
 
   let ws = null;
-  let isHost = null;      // у кого меньше номер, тот решает, какой зуб больной
+  let isHost = null;
   let round = 0;
   let bad = null;
   let myTurn = false;
@@ -100,11 +150,19 @@
   let over = false;
   const teeth = [];
 
-  const svg = document.getElementById("svg");
-  const teethG = document.getElementById("teeth");
+  const lower = document.getElementById("lower");
   const upper = document.getElementById("upper");
+  const stage = document.getElementById("stage");
   const statusEl = document.getElementById("status");
   const overEl = document.getElementById("over");
+
+  // верхние зубы для красоты
+  for (let i = 0; i < 6; i++) {
+    const u = document.createElement("div");
+    u.className = "ut";
+    u.style.left = (38 + i * 50) + "px";
+    upper.appendChild(u);
+  }
 
   function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
   function canAct() { return started && myTurn && !over; }
@@ -113,35 +171,27 @@
     let text, mine = false;
     if (!started) text = "Готовим игру...";
     else if (over) text = "Игра окончена";
-    else if (solo) text = "Нажми на зуб";
-    else if (myTurn) { text = "Твой ход: нажми на зуб"; mine = true; }
+    else if (solo || myTurn) { text = "Твой ход: нажми на зуб"; mine = true; }
     else text = "Ход соперника...";
     statusEl.textContent = text;
     statusEl.className = mine ? "my" : "";
-    const active = solo ? !over : canAct();
-    teethG.setAttribute("class", active ? "" : "wait");
+    lower.className = (solo || canAct()) && !over ? "" : "wait";
   }
 
-  // Зубы стоят дугой по нижней челюсти
   function buildTeeth() {
-    teethG.innerHTML = "";
+    lower.innerHTML = "";
     teeth.length = 0;
-    const CX = 180, CY = 250, RX = 125, RY = 100;
     for (let i = 0; i < TEETH; i++) {
-      const t = i / (TEETH - 1);
-      const deg = 195 - t * 210;
-      const th = deg * Math.PI / 180;
-      const x = CX + RX * Math.cos(th);
-      const y = CY + RY * Math.sin(th);
-      const g = document.createElementNS(NS, "g");
-      g.setAttribute("class", "tooth");
-      g.setAttribute("transform", "translate(" + x.toFixed(1) + "," + y.toFixed(1) + ") rotate(" + (deg - 90).toFixed(1) + ")");
-      const path = document.createElementNS(NS, "path");
-      path.setAttribute("d", "M-13 14 Q-14 -10 0 -22 Q14 -10 13 14 Z");
-      g.appendChild(path);
-      g.addEventListener("click", () => press(i));
-      teethG.appendChild(g);
-      teeth.push(g);
+      const a = (200 - i * (220 / (TEETH - 1))) * Math.PI / 180;
+      const x = 160 + 118 * Math.cos(a);
+      const y = 95 + 125 * Math.sin(a);
+      const t = document.createElement("button");
+      t.className = "tooth";
+      t.style.left = (x - 19) + "px";
+      t.style.top = (y - 25) + "px";
+      t.onclick = () => press(i);
+      lower.appendChild(t);
+      teeth.push(t);
     }
   }
 
@@ -151,8 +201,8 @@
     over = false;
     myTurn = firstMine;
     started = isStarted;
-    svg.classList.remove("snap");
-    upper.style.transform = "translateY(-25px)";
+    upper.classList.remove("snap");
+    stage.classList.remove("shake");
     overEl.style.display = "none";
     buildTeeth();
     updateUI();
@@ -168,27 +218,30 @@
     teeth[i].classList.add("down");
     if (i === bad) {
       over = true;
-      svg.classList.add("snap");
-      upper.style.transform = "translateY(110px)";
-      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("error");
-      document.getElementById("overText").textContent = solo
-        ? "Крокодил укусил!"
-        : (mine ? "Ты нажал на больной зуб. Ты проиграл." : "Соперник нажал на больной зуб. Ты победил!");
-      setTimeout(() => { overEl.style.display = "flex"; }, 500);
+      upper.classList.add("snap");
+      stage.classList.add("shake");
+      if (!solo) {
+        if (mine) score.opp++; else score.me++;
+        saveScore(); renderScore();
+      }
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(mine ? "error" : "success");
+      document.getElementById("overText").textContent =
+        solo ? "Больной зуб! Крокодил укусил." :
+        mine ? "Ты нажал на больной зуб. Ты проиграл." : "Соперник нажал на больной зуб. Ты победил!";
+      setTimeout(() => { overEl.style.display = "flex"; }, 600);
     } else if (!solo) {
       myTurn = !mine;
     }
     updateUI();
   }
 
-  // Новый раунд создаёт только хозяин
   function hostNewRound() {
     const r = round + 1;
     const b = Math.floor(Math.random() * TEETH);
-    const hostFirst = (r % 2 === 1);   // кто ходит первым, меняется каждый раунд
+    const hostFirst = (r % 2 === 1);
     startRound(r, b, hostFirst, solo);
     if (!solo) {
-      started = false;   // ждём, пока соперник получит раунд
+      started = false;
       myTurn = hostFirst;
       updateUI();
       send({ type: "seed", r: r, bad: b, hostFirst: hostFirst });
@@ -201,6 +254,7 @@
   }
 
   function connect() {
+    renderScore();
     if (solo) { hostNewRound(); return; }
     ws = new WebSocket("wss://" + server + "/ws?room=" + room + "&uid=" + uid);
     ws.onopen = () => send({ type: "hello", uid: uid });
@@ -229,7 +283,6 @@
   }
   connect();
 
-  // Пока раунд не начался, повторяем сообщения, чтобы ничего не потерялось
   setInterval(() => {
     if (solo || started) return;
     if (!isHost) send({ type: "hello", uid: uid });
