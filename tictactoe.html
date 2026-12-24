@@ -6,35 +6,64 @@
 <title>Крестики-нолики</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  body { margin: 0; background: #1d5a8a; font-family: sans-serif; color: #fff; text-align: center; }
-  #status { padding: 10px; font-weight: bold; font-size: 16px; background: #123f61; }
-  #status.my { background: #1f9b5a; }
-  #me { margin: 10px 0 0; font-size: 15px; }
+  body {
+    margin: 0; min-height: 100vh; font-family: sans-serif; color: #fff; text-align: center;
+    background: radial-gradient(circle at 50% 0%, #3b2a8f 0%, #1a1b4b 55%, #0d0f2b 100%);
+    padding-bottom: 90px; box-sizing: border-box;
+  }
+  #status {
+    display: inline-block; margin-top: 16px; padding: 10px 22px; border-radius: 30px;
+    font-weight: bold; font-size: 16px; background: rgba(255,255,255,.12);
+  }
+  #status.my { background: #1f9b5a; box-shadow: 0 0 16px rgba(31,155,90,.7); }
+  #me { margin: 12px 0 0; font-size: 15px; opacity: .85; min-height: 20px; }
   #grid {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
-    width: 300px; margin: 14px auto;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    width: 300px; margin: 18px auto;
   }
   .cell {
-    aspect-ratio: 1; border: 0; border-radius: 10px; background: #0e2e47;
-    font-size: 64px; font-weight: bold; color: #fff; padding: 0;
+    aspect-ratio: 1; border: 0; border-radius: 16px; padding: 0;
+    background: linear-gradient(145deg, #2a2d6e, #1a1c4d);
+    box-shadow: 0 6px 0 #10123a, inset 0 2px 0 rgba(255,255,255,.12);
+    font-size: 64px; font-weight: bold; color: #fff;
   }
-  .cell.X { color: #ff6b5e; }
-  .cell.O { color: #ffd23f; }
-  .cell.win { background: #1f9b5a; }
+  .cell:active { transform: translateY(3px); box-shadow: 0 3px 0 #10123a; }
+  .cell.X { color: #ff6b5e; text-shadow: 0 0 14px rgba(255,107,94,.9); animation: pop .25s ease-out; }
+  .cell.O { color: #ffd23f; text-shadow: 0 0 14px rgba(255,210,63,.9); animation: pop .25s ease-out; }
+  .cell.win { background: linear-gradient(145deg, #27c47a, #1a8f57); box-shadow: 0 0 20px rgba(39,196,122,.8); }
+  @keyframes pop { 0% { transform: scale(.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  #score {
+    position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 10px;
+    padding: 10px 12px 14px; background: rgba(8,10,35,.9); box-sizing: border-box;
+  }
+  .sb { flex: 1; max-width: 110px; padding: 6px 4px; border-radius: 12px; background: rgba(255,255,255,.1); }
+  .sb b { display: block; font-size: 26px; }
+  .sb small { font-size: 12px; opacity: .8; }
+  #s_me { background: rgba(31,155,90,.35); }
+  #s_opp { background: rgba(232,69,44,.35); }
   #over {
     display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(8, 25, 40, .92); z-index: 10;
+    background: rgba(8, 10, 35, .92); z-index: 10;
     flex-direction: column; align-items: center; justify-content: center; padding: 20px;
   }
   #over h1 { font-size: 32px; margin: 0 0 12px; }
-  #over p { font-size: 18px; margin: 0 0 24px; }
-  #over button { font-size: 20px; padding: 14px 24px; border: 0; border-radius: 8px; font-weight: bold; background: #1f9b5a; color: #fff; }
+  #over p { font-size: 20px; margin: 0 0 24px; }
+  #over button {
+    font-size: 20px; padding: 14px 26px; border: 0; border-radius: 30px;
+    font-weight: bold; background: #1f9b5a; color: #fff; box-shadow: 0 5px 0 #146b3d;
+  }
 </style>
 </head>
 <body>
 <div id="status">Подключаемся...</div>
 <div id="me"></div>
 <div id="grid"></div>
+
+<div id="score">
+  <div class="sb" id="s_me"><b id="n_me">0</b><small id="l_me">Ты</small></div>
+  <div class="sb"><b id="n_draw">0</b><small>Ничьи</small></div>
+  <div class="sb" id="s_opp"><b id="n_opp">0</b><small id="l_opp">Соперник</small></div>
+</div>
 
 <div id="over">
   <h1>Игра окончена</h1>
@@ -51,6 +80,21 @@
   const solo = !room || !server;
 
   const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+  // Счёт хранится по комнате, чтобы не пропадал при перезапуске окна
+  const SKEY = "score_ttt_" + (room || "solo");
+  let score = { me: 0, opp: 0, draw: 0 };
+  try { score = JSON.parse(localStorage.getItem(SKEY)) || score; } catch (e) {}
+  function saveScore() { try { localStorage.setItem(SKEY, JSON.stringify(score)); } catch (e) {} }
+  function renderScore() {
+    document.getElementById("n_me").textContent = score.me;
+    document.getElementById("n_opp").textContent = score.opp;
+    document.getElementById("n_draw").textContent = score.draw;
+    if (solo) {
+      document.getElementById("l_me").textContent = "Крестики";
+      document.getElementById("l_opp").textContent = "Нолики";
+    }
+  }
 
   let ws = null;
   let isLow = solo ? true : null;   // у меня меньше номер?
@@ -83,7 +127,13 @@
   }
 
   function render() {
-    btns.forEach((b, i) => { b.textContent = cells[i]; b.className = "cell " + cells[i]; });
+    btns.forEach((b, i) => {
+      const old = b.dataset.v || "";
+      b.textContent = cells[i];
+      b.className = "cell " + cells[i];
+      if (old === cells[i]) b.style.animation = "none"; else b.style.animation = "";
+      b.dataset.v = cells[i];
+    });
     let text, mine = false;
     if (!solo && isLow === null) text = "Ждём соперника...";
     else if (over) text = "Игра окончена";
@@ -119,11 +169,17 @@
       over = true;
       render();
       w.line.forEach(k => btns[k].classList.add("win"));
-      const txt = solo ? "Победили " + w.m + "!" : (w.m === mark ? "Ты выиграл!" : "Ты проиграл.");
+      const iWon = solo ? (w.m === "X") : (w.m === mark);
+      if (iWon) score.me++; else score.opp++;
+      saveScore(); renderScore();
+      const txt = solo ? "Победили " + w.m + "!" : (iWon ? "Ты выиграл!" : "Ты проиграл.");
+      if (!solo && iWon && tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
       finish(txt);
     } else if (cells.every(c => c)) {
       over = true;
       render();
+      score.draw++;
+      saveScore(); renderScore();
       finish("Ничья.");
     } else {
       turn = (m === "X") ? "O" : "X";
@@ -133,7 +189,7 @@
 
   function finish(text) {
     document.getElementById("overText").textContent = text;
-    setTimeout(() => { overEl.style.display = "flex"; }, 700);
+    setTimeout(() => { overEl.style.display = "flex"; }, 800);
   }
 
   function click(i) {
@@ -150,6 +206,7 @@
   }
 
   function connect() {
+    renderScore();
     if (solo) { setup(); return; }
     ws = new WebSocket("wss://" + server + "/ws?room=" + room + "&uid=" + uid);
     ws.onopen = () => send({ type: "hello", uid: uid });
