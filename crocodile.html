@@ -6,36 +6,21 @@
 <title>Крокодил</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  body { margin: 0; background: #c9a165; font-family: sans-serif; color: #fff; text-align: center; }
+  body {
+    margin: 0; font-family: sans-serif; color: #fff; text-align: center; min-height: 100vh;
+    background: repeating-linear-gradient(90deg, #d9a85f 0, #d9a85f 70px, #c9954d 70px, #c9954d 74px);
+  }
   #status { padding: 10px; font-weight: bold; font-size: 16px; background: #5b3a14; }
   #status.my { background: #1f9b5a; }
-  #croc { max-width: 420px; margin: 20px auto; padding: 0 12px; }
-  #head {
-    background: #3e9b3e; border-radius: 70px 70px 20px 20px;
-    padding: 20px 12px 8px; box-shadow: 0 6px 0 #2f7a2f;
-  }
-  .eyes { display: flex; justify-content: space-around; margin-bottom: 10px; }
-  .eye { width: 60px; height: 60px; border-radius: 50%; background: #fff; position: relative; }
-  .eye i {
-    position: absolute; width: 26px; height: 26px; border-radius: 50%;
-    background: #5b3fd0; top: 18px; left: 17px; transition: background .3s;
-  }
-  #head.snap .eye i { background: #d00; }
-  #mouth {
-    background: #b3261e; border-radius: 10px 10px 44px 44px;
-    padding: 18px 12px 26px; display: grid;
-    grid-template-columns: repeat(5, 1fr); gap: 10px;
-    border-bottom: 12px solid #2f7a2f;
-  }
-  #mouth.wait { opacity: .65; }
-  .tooth {
-    aspect-ratio: 3 / 4; background: #f6f6f6; border: 0; padding: 0;
-    border-radius: 50% 50% 14px 14px / 70% 70% 14px 14px;
-    box-shadow: inset 0 -8px 0 #d0d0d0;
-    transition: transform .2s, opacity .2s;
-  }
-  .tooth.down { transform: translateY(16px) scale(.7); opacity: .2; pointer-events: none; }
-  #info { margin-top: 14px; font-size: 14px; color: #3b2a10; }
+  svg { width: 100%; max-width: 420px; display: block; margin: 6px auto; touch-action: manipulation; }
+  .tooth { cursor: pointer; transition: opacity .2s; }
+  .tooth path { fill: #f6f6f6; stroke: #b9b9b9; stroke-width: 2; }
+  .tooth.down { opacity: .12; pointer-events: none; }
+  #teeth.wait { opacity: .7; }
+  #upper { transition: transform .25s ease-in; }
+  .pupil { fill: #5b3fd0; transition: fill .3s; }
+  svg.snap .pupil { fill: #e00; }
+  #info { margin: 6px 12px; font-size: 14px; color: #3b2a10; }
   #over {
     display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
     background: rgba(40, 20, 5, .93); z-index: 10;
@@ -51,13 +36,43 @@
 </head>
 <body>
 <div id="status">Подключаемся...</div>
-<div id="croc">
-  <div id="head">
-    <div class="eyes"><div class="eye"><i></i></div><div class="eye"><i></i></div></div>
-    <div id="mouth" class="wait"></div>
-  </div>
-  <div id="info">Нажимай на зубы по очереди. Один зуб больной: кто на него нажмёт, того укусят.</div>
-</div>
+
+<svg id="svg" viewBox="0 -20 360 430">
+  <!-- лапы -->
+  <ellipse cx="22" cy="255" rx="26" ry="30" fill="#2f7a2f"/>
+  <ellipse cx="338" cy="255" rx="26" ry="30" fill="#2f7a2f"/>
+  <ellipse cx="14" cy="285" rx="14" ry="12" fill="#8b6a35"/>
+  <ellipse cx="346" cy="285" rx="14" ry="12" fill="#8b6a35"/>
+  <!-- нижняя челюсть -->
+  <path d="M22 200 Q12 395 180 400 Q348 395 338 200 Z" fill="#3e9b3e" stroke="#2f7a2f" stroke-width="4"/>
+  <path d="M42 205 Q34 380 180 385 Q326 380 318 205 Z" fill="#a52a2a"/>
+  <ellipse cx="180" cy="290" rx="62" ry="48" fill="#8e1f1f"/>
+  <!-- нижние зубы, ставятся кодом -->
+  <g id="teeth"></g>
+  <!-- верхняя часть головы -->
+  <g id="upper" style="transform: translateY(-25px)">
+    <path d="M25 170 Q20 35 180 35 Q340 35 335 170 Q335 205 300 210 Q180 255 60 210 Q25 205 25 170 Z"
+          fill="#4cb04c" stroke="#2f7a2f" stroke-width="4"/>
+    <path d="M60 210 Q180 255 300 210 Q180 238 60 210 Z" fill="#b3261e"/>
+    <!-- верхние зубы -->
+    <path d="M60 209 L90 214 L75 238 Z" fill="#fff" stroke="#ccc" stroke-width="2"/>
+    <path d="M112 221 L142 226 L127 250 Z" fill="#fff" stroke="#ccc" stroke-width="2"/>
+    <path d="M165 227 L195 227 L180 251 Z" fill="#fff" stroke="#ccc" stroke-width="2"/>
+    <path d="M218 226 L248 221 L233 250 Z" fill="#fff" stroke="#ccc" stroke-width="2"/>
+    <path d="M270 214 L300 209 L285 238 Z" fill="#fff" stroke="#ccc" stroke-width="2"/>
+    <!-- глаза -->
+    <circle cx="100" cy="100" r="25" fill="#fff"/>
+    <circle cx="260" cy="100" r="25" fill="#fff"/>
+    <circle class="pupil" cx="104" cy="106" r="12"/>
+    <circle class="pupil" cx="256" cy="106" r="12"/>
+    <path d="M68 66 L128 88" stroke="#2f7a2f" stroke-width="10" stroke-linecap="round"/>
+    <path d="M292 66 L232 88" stroke="#2f7a2f" stroke-width="10" stroke-linecap="round"/>
+    <!-- ноздри -->
+    <ellipse cx="140" cy="155" rx="14" ry="9" fill="#1d4d1d"/>
+    <ellipse cx="220" cy="155" rx="14" ry="9" fill="#1d4d1d"/>
+  </g>
+</svg>
+<div id="info">Нажимай на зубы по очереди. Один зуб больной: кто на него нажмёт, того укусят.</div>
 
 <div id="over">
   <h1>ХРЯСЬ!</h1>
@@ -73,10 +88,11 @@
   const room = p.get("room"), uid = p.get("uid"), server = p.get("server");
   const solo = !room || !server;
 
-  const TEETH = 10;   // сколько зубов
+  const TEETH = 14;   // сколько зубов в пасти
+  const NS = "http://www.w3.org/2000/svg";
 
   let ws = null;
-  let isHost = null;      // у кого меньше номер, тот хозяин: он решает, какой зуб больной
+  let isHost = null;      // у кого меньше номер, тот решает, какой зуб больной
   let round = 0;
   let bad = null;
   let myTurn = false;
@@ -84,7 +100,9 @@
   let over = false;
   const teeth = [];
 
-  const mouth = document.getElementById("mouth");
+  const svg = document.getElementById("svg");
+  const teethG = document.getElementById("teeth");
+  const upper = document.getElementById("upper");
   const statusEl = document.getElementById("status");
   const overEl = document.getElementById("over");
 
@@ -95,22 +113,35 @@
     let text, mine = false;
     if (!started) text = "Готовим игру...";
     else if (over) text = "Игра окончена";
+    else if (solo) text = "Нажми на зуб";
     else if (myTurn) { text = "Твой ход: нажми на зуб"; mine = true; }
     else text = "Ход соперника...";
     statusEl.textContent = text;
     statusEl.className = mine ? "my" : "";
-    mouth.className = (canAct() || solo && !over) ? "" : "wait";
+    const active = solo ? !over : canAct();
+    teethG.setAttribute("class", active ? "" : "wait");
   }
 
+  // Зубы стоят дугой по нижней челюсти
   function buildTeeth() {
-    mouth.innerHTML = "";
+    teethG.innerHTML = "";
     teeth.length = 0;
+    const CX = 180, CY = 250, RX = 125, RY = 100;
     for (let i = 0; i < TEETH; i++) {
-      const t = document.createElement("button");
-      t.className = "tooth";
-      t.onclick = () => press(i);
-      mouth.appendChild(t);
-      teeth.push(t);
+      const t = i / (TEETH - 1);
+      const deg = 195 - t * 210;
+      const th = deg * Math.PI / 180;
+      const x = CX + RX * Math.cos(th);
+      const y = CY + RY * Math.sin(th);
+      const g = document.createElementNS(NS, "g");
+      g.setAttribute("class", "tooth");
+      g.setAttribute("transform", "translate(" + x.toFixed(1) + "," + y.toFixed(1) + ") rotate(" + (deg - 90).toFixed(1) + ")");
+      const path = document.createElementNS(NS, "path");
+      path.setAttribute("d", "M-13 14 Q-14 -10 0 -22 Q14 -10 13 14 Z");
+      g.appendChild(path);
+      g.addEventListener("click", () => press(i));
+      teethG.appendChild(g);
+      teeth.push(g);
     }
   }
 
@@ -120,7 +151,8 @@
     over = false;
     myTurn = firstMine;
     started = isStarted;
-    document.getElementById("head").classList.remove("snap");
+    svg.classList.remove("snap");
+    upper.style.transform = "translateY(-25px)";
     overEl.style.display = "none";
     buildTeeth();
     updateUI();
@@ -136,18 +168,20 @@
     teeth[i].classList.add("down");
     if (i === bad) {
       over = true;
-      document.getElementById("head").classList.add("snap");
+      svg.classList.add("snap");
+      upper.style.transform = "translateY(110px)";
       if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("error");
-      document.getElementById("overText").textContent =
-        mine ? "Ты нажал на больной зуб. Ты проиграл." : "Соперник нажал на больной зуб. Ты победил!";
-      overEl.style.display = "flex";
+      document.getElementById("overText").textContent = solo
+        ? "Крокодил укусил!"
+        : (mine ? "Ты нажал на больной зуб. Ты проиграл." : "Соперник нажал на больной зуб. Ты победил!");
+      setTimeout(() => { overEl.style.display = "flex"; }, 500);
     } else if (!solo) {
       myTurn = !mine;
     }
     updateUI();
   }
 
-  // Новый раунд делает только хозяин
+  // Новый раунд создаёт только хозяин
   function hostNewRound() {
     const r = round + 1;
     const b = Math.floor(Math.random() * TEETH);
@@ -198,7 +232,7 @@
   // Пока раунд не начался, повторяем сообщения, чтобы ничего не потерялось
   setInterval(() => {
     if (solo || started) return;
-    if (isHost === null || !isHost) send({ type: "hello", uid: uid });
+    if (!isHost) send({ type: "hello", uid: uid });
     if (isHost && round > 0) send({ type: "seed", r: round, bad: bad, hostFirst: myTurn });
   }, 3000);
 </script>
